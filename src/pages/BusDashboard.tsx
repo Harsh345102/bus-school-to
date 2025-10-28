@@ -1,0 +1,839 @@
+import React, { useEffect, useMemo, useRef, useState } from 'react';
+import { useNavigate } from 'react-router-dom';
+import { motion } from 'framer-motion';
+import { Button } from '@/components/ui/button';
+import { Card, CardContent, CardHeader, CardTitle, CardDescription } from '@/components/ui/card';
+import { Badge } from '@/components/ui/badge';
+import { Bus } from 'lucide-react';
+import { getSupabaseData, setSupabaseData, subscribeToSupabaseChanges } from '@/lib/supabaseHelpers';
+import { Input } from '@/components/ui/input';
+import { Textarea } from '@/components/ui/textarea';
+import { Checkbox } from '@/components/ui/checkbox';
+import { toast } from 'sonner';
+import { Select, SelectTrigger, SelectValue, SelectContent, SelectItem } from '@/components/ui/select';
+
+interface BusUser {
+  id: string;
+  busId: string;
+  username: string;
+  password: string;
+  status: 'active' | 'banned' | 'suspended';
+  createdAt: string;
+  lastLogin?: string;
+  routeName?: string;
+  busNumber?: string;
+  driverName?: string;
+  driverPhone?: string;
+  owner?: string;
+}
+
+interface BusPrincipalMsg {
+  id: string;
+  owner: string;
+  busUserId: string;
+  busId: string;
+  from: 'bus' | 'principal';
+  type: 'good' | 'bad' | 'reply';
+  text: string;
+  images?: string[]; // up to 4
+  createdAt: string;
+  driverName?: string;
+}
+
+interface Student {
+  id: string;
+  name: string;
+  class: string;
+  section: string;
+  rollNumber: string | number;
+}
+
+interface Assignment {
+  studentId: string;
+  busUserId: string;
+  busId: string;
+  assignedAt: string;
+}
+
+interface BusMsg {
+  id: string;
+  owner: string;
+  busUserId: string;
+  busId: string;
+  type: 'good' | 'bad';
+  text: string;
+  image1?: string;
+  image2?: string;
+  createdAt: string;
+  to: 'all' | 'student';
+  studentIds?: string[];
+}
+
+const BUS_KEY = 'royal-academy-auth-buses';
+const STUDENTS_KEY = 'royal-academy-students';
+const ASSIGNMENTS_GLOBAL_KEY = 'royal-academy-bus-assignments-global';
+const BUS_LOCATIONS_KEY = 'royal-academy-bus-locations';
+const BUS_MESSAGES_GLOBAL_KEY = 'royal-academy-bus-messages-global';
+const BUS_PRINCIPAL_MSG_KEY = 'royal-academy-bus-principal-messages';
+
+const BusDashboard: React.FC = () => {
+  const navigate = useNavigate();
+  const [busUser, setBusUser] = useState<BusUser | null>(null);
+  const [students, setStudents] = useState<Student[]>([]);
+  const [assignments, setAssignments] = useState<Assignment[]>([]);
+  const [availSearch, setAvailSearch] = useState('');
+  const [selectedSearch, setSelectedSearch] = useState('');
+  const [classFilter, setClassFilter] = useState<string>('all');
+  const [sectionFilter, setSectionFilter] = useState<string>('all');
+  const [availMode, setAvailMode] = useState<'all' | 'not_selected' | 'selected_only'>('all');
+  const [tracking, setTracking] = useState(false);
+  const [watchId, setWatchId] = useState<number | null>(null);
+  const [gpsError, setGpsError] = useState<string | null>(null);
+  const [myLatLng, setMyLatLng] = useState<{ lat: number; lng: number } | null>(null);
+  const mapRef = useRef<HTMLDivElement | null>(null);
+  const mapObj = useRef<any>(null);
+  const markerRef = useRef<any>(null);
+  const [mapsReady, setMapsReady] = useState(false);
+  const apiKey = (import.meta as any).env?.VITE_GOOGLE_MAPS_API_KEY || localStorage.getItem('royal-academy-google-maps-api-key') || '';
+  const [messages, setMessages] = useState<BusMsg[]>([]);
+  const [msgType, setMsgType] = useState<'good'|'bad'>('good');
+  const [msgText, setMsgText] = useState('');
+  const [msgAudience, setMsgAudience] = useState<'all'|'individual'>('all');
+  const [recipientIds, setRecipientIds] = useState<Set<string>>(new Set());
+  const [img1, setImg1] = useState<string | null>(null);
+  const [img2, setImg2] = useState<string | null>(null);
+  // Principal messaging
+  const [principalMsgs, setPrincipalMsgs] = useState<BusPrincipalMsg[]>([]);
+  const [pMsgType, setPMsgType] = useState<'good'|'bad'>('good');
+  const [pMsgText, setPMsgText] = useState('');
+  const [pImgs, setPImgs] = useState<(string | null)[]>([null, null, null, null]);
+  const assignmentsKey = useMemo(() => {
+    const owner = busUser?.owner?.toLowerCase() || (localStorage.getItem('principalEmail') || 'principal.1025@gmail.com').toLowerCase();
+    return `royal-academy-bus-assignments:${owner}`;
+  }, [busUser]);
+
+  useEffect(() => {
+    const init = async () => {
+      const userId = localStorage.getItem('busUserId');
+      const auth = localStorage.getItem('busAuth');
+      if (auth !== 'true' || !userId) {
+        // Not logged in
+        navigate('/buses', { replace: true });
+        return;
+      }
+      const accounts = await getSupabaseData<BusUser[]>(BUS_KEY, []);
+      const me = (accounts || []).find((a) => a.id === userId) || null;
+      if (!me || me.status !== 'active') {
+        localStorage.removeItem('busAuth');
+        localStorage.removeItem('busUsername');
+        localStorage.removeItem('busId');
+        localStorage.removeItem('busUserId');
+        navigate('/buses', { replace: true });
+        return;
+      }
+      setBusUser(me);
+      const studs = await getSupabaseData<Student[]>(STUDENTS_KEY, []);
+      setStudents(studs);
+      const asg = await getSupabaseData<Assignment[]>(`royal-academy-bus-assignments:${(me.owner || '').toLowerCase()}`, []);
+      setAssignments(asg);
+      // Fallback last known location
+      const locs = await getSupabaseData<any[]>(BUS_LOCATIONS_KEY, []);
+      const mineLoc = (locs || []).find(l => l.busUserId === me.id);
+      if (mineLoc) setMyLatLng({ lat: mineLoc.lat, lng: mineLoc.lng });
+
+      // Load existing messages for this bus
+      const allMsgs = await getSupabaseData<BusMsg[]>(BUS_MESSAGES_GLOBAL_KEY, []);
+      setMessages((allMsgs || []).filter(m => m.busUserId === me.id).sort((a,b) => new Date(b.createdAt).getTime() - new Date(a.createdAt).getTime()));
+    };
+
+    init();
+  }, [navigate]);
+
+  // PICK PRINCIPAL MESSAGE IMAGE (max 4)
+  const onPickPImage = async (e: React.ChangeEvent<HTMLInputElement>, idx: number) => {
+    const f = e.target.files?.[0];
+    if (!f) return;
+    const b64 = await toBase64(f);
+    setPImgs(prev => prev.map((v, i) => (i === idx ? b64 : v)) as (string|null)[]);
+  };
+
+  // SEND MESSAGE TO PRINCIPAL
+  const sendPrincipalMessage = async () => {
+    if (!busUser) return;
+    if (!pMsgText.trim()) return;
+    const owner = (busUser.owner || '').toLowerCase();
+    const id = `BUSPRN${Date.now()}`;
+    const payload: BusPrincipalMsg = {
+      id,
+      owner,
+      busUserId: busUser.id,
+      busId: busUser.busId,
+      from: 'bus',
+      type: pMsgType,
+      text: pMsgText.trim(),
+      images: pImgs.filter(Boolean) as string[],
+      createdAt: new Date().toISOString(),
+      driverName: busUser.driverName || busUser.username,
+    };
+    try {
+      const list = await getSupabaseData<BusPrincipalMsg[]>(BUS_PRINCIPAL_MSG_KEY, []);
+      const updated = [...(list || []), payload];
+      await setSupabaseData(BUS_PRINCIPAL_MSG_KEY, updated);
+      setPrincipalMsgs(updated.filter(m => m.busUserId === busUser.id).sort((a,b) => new Date(b.createdAt).getTime() - new Date(a.createdAt).getTime()));
+      setPMsgText('');
+      setPImgs([null, null, null, null]);
+      toast.success('Sent to principal');
+    } catch (e) {
+      toast.error('Failed to send');
+    }
+  };
+
+  // Load Google Maps script if API key present
+  useEffect(() => {
+    if (!apiKey) return;
+    const existing = document.querySelector(`script[data-google-maps-loader="1"]`);
+    if (existing) {
+      if ((window as any).google?.maps) setMapsReady(true);
+      return;
+    }
+    const s = document.createElement('script');
+    s.src = `https://maps.googleapis.com/maps/api/js?key=${apiKey}`;
+    s.async = true;
+    s.defer = true;
+    s.setAttribute('data-google-maps-loader', '1');
+    s.onload = () => setMapsReady(true);
+    document.body.appendChild(s);
+  }, [apiKey]);
+
+  // Update Google Map when location changes
+  useEffect(() => {
+    if (!mapsReady || !myLatLng || !mapRef.current) return;
+    const g = (window as any).google;
+    if (!mapObj.current) {
+      mapObj.current = new g.maps.Map(mapRef.current, {
+        center: myLatLng,
+        zoom: 16,
+        mapTypeControl: false,
+        streetViewControl: false,
+        fullscreenControl: true,
+      });
+    }
+    if (!markerRef.current) {
+      markerRef.current = new g.maps.Marker({ position: myLatLng, map: mapObj.current, label: 'Bus' });
+    } else {
+      markerRef.current.setPosition(myLatLng);
+    }
+    mapObj.current.setCenter(myLatLng);
+  }, [mapsReady, myLatLng]);
+
+  useEffect(() => {
+    if (!assignmentsKey) return;
+    const unsub = subscribeToSupabaseChanges<Assignment[]>(assignmentsKey, (val) => {
+      setAssignments(Array.isArray(val) ? val : []);
+    });
+    return () => {
+      unsub?.();
+    };
+  }, [assignmentsKey]);
+
+  // Subscribe to messages
+  useEffect(() => {
+    const unsub = subscribeToSupabaseChanges<BusMsg[]>(BUS_MESSAGES_GLOBAL_KEY, (val) => {
+      if (!busUser) return;
+      const list = Array.isArray(val) ? val : [];
+      setMessages(list.filter(m => m.busUserId === busUser.id).sort((a,b) => new Date(b.createdAt).getTime() - new Date(a.createdAt).getTime()));
+    });
+    return () => { try { unsub(); } catch {} };
+  }, [busUser]);
+
+  // Subscribe to principal <-> bus messages
+  useEffect(() => {
+    const unsub = subscribeToSupabaseChanges<BusPrincipalMsg[]>(BUS_PRINCIPAL_MSG_KEY, (val) => {
+      if (!busUser) return;
+      const list = Array.isArray(val) ? val : [];
+      setPrincipalMsgs(list.filter(m => m.busUserId === busUser.id).sort((a,b) => new Date(b.createdAt).getTime() - new Date(a.createdAt).getTime()));
+    });
+    return () => { try { unsub(); } catch {} };
+  }, [busUser]);
+
+  // Ensure global mapping is populated for this owner's assignments
+  useEffect(() => {
+    const syncGlobal = async () => {
+      if (!busUser) return;
+      try {
+        const owner = (busUser.owner || '').toLowerCase();
+        const globalList = await getSupabaseData<any[]>(ASSIGNMENTS_GLOBAL_KEY, []);
+        const map = new Map<string, any>();
+        (globalList || []).forEach(r => map.set(`${r.owner}::${r.studentId}`, r));
+        assignments.forEach(a => {
+          // attach student details if available
+          const s = students.find(st => st.id === a.studentId);
+          const key = `${owner}::${a.studentId}`;
+          map.set(key, {
+            owner,
+            studentId: a.studentId,
+            busUserId: a.busUserId,
+            busId: a.busId,
+            assignedAt: a.assignedAt,
+            studentName: s?.name || '',
+            class: s?.class ?? '',
+            section: (s?.section ?? '').toString().toUpperCase(),
+            rollNumber: s?.rollNumber ?? '',
+          });
+        });
+        await setSupabaseData(ASSIGNMENTS_GLOBAL_KEY, Array.from(map.values()));
+      } catch {}
+    };
+    syncGlobal();
+  }, [assignments, busUser, students]);
+
+  const logout = () => {
+    localStorage.removeItem('busAuth');
+    localStorage.removeItem('busUsername');
+    localStorage.removeItem('busId');
+    localStorage.removeItem('busUserId');
+    navigate('/buses', { replace: true });
+  };
+
+  const myAssigned = useMemo(() => {
+    if (!busUser) return [] as Assignment[];
+    const mine = assignments.filter(a => a.busUserId === busUser.id);
+    const seen = new Set<string>();
+    return mine.filter(a => {
+      if (seen.has(a.studentId)) return false;
+      seen.add(a.studentId);
+      return true;
+    });
+  }, [assignments, busUser]);
+
+  const assignedStudentIds = useMemo(() => new Set(assignments.map(a => a.studentId)), [assignments]);
+  const myAssignedIds = useMemo(() => new Set(myAssigned.map(a => a.studentId)), [myAssigned]);
+
+  const classOptions = useMemo(() => {
+    return ['all', '1','2','3','4','5','6','7','8','9','10','11','12'];
+  }, []);
+
+  const sectionOptions = useMemo(() => {
+    return ['all', 'A','B','C','D','E'];
+  }, []);
+
+  const availableStudents = useMemo(() => {
+    const q = availSearch.trim().toLowerCase();
+    return students
+      // respect class/section filters
+      .filter(s => classFilter === 'all' || String(s.class) === classFilter)
+      .filter(s => sectionFilter === 'all' || String(s.section).toUpperCase() === sectionFilter)
+      // availability mode
+      .filter(s => {
+        if (availMode === 'not_selected') return !assignedStudentIds.has(s.id);
+        if (availMode === 'selected_only') return myAssignedIds.has(s.id);
+        // 'all': show only unassigned to avoid duplicates in Available and Selected
+        return !assignedStudentIds.has(s.id);
+      })
+      // text search
+      .filter(s => !q ||
+        s.name.toLowerCase().includes(q) ||
+        (s.class || '').toString().toLowerCase().includes(q) ||
+        (s.section || '').toString().toLowerCase().includes(q) ||
+        String(s.rollNumber).toLowerCase().includes(q)
+      );
+  }, [students, assignedStudentIds, myAssignedIds, availSearch, classFilter, sectionFilter, availMode]);
+
+  const selectedItems = useMemo(() => {
+    const q = selectedSearch.trim().toLowerCase();
+    return myAssigned
+      .map(a => ({ a, s: students.find(st => st.id === a.studentId) }))
+      .filter((x): x is { a: Assignment, s: Student } => Boolean(x.s))
+      .filter(({ s }) => classFilter === 'all' || String(s.class) === classFilter)
+      .filter(({ s }) => sectionFilter === 'all' || String(s.section).toUpperCase() === sectionFilter)
+      .filter(({ s }) => !q ||
+        s.name.toLowerCase().includes(q) ||
+        (s.class || '').toString().toLowerCase().includes(q) ||
+        (s.section || '').toString().toLowerCase().includes(q) ||
+        String(s.rollNumber).toLowerCase().includes(q)
+      );
+  }, [myAssigned, students, selectedSearch, classFilter, sectionFilter]);
+
+  const addStudent = async (student: Student) => {
+    if (!busUser) return;
+    if (myAssignedIds.has(student.id)) {
+      toast.success('Already added');
+      return;
+    }
+    const exists = assignments.some(a => a.studentId === student.id);
+    if (exists && !myAssigned.some(a => a.studentId === student.id)) {
+      toast.error('Student already assigned to another bus');
+      return;
+    }
+    const next: Assignment[] = assignments
+      .filter(a => !(a.studentId === student.id && a.busUserId !== busUser.id))
+      .concat([{ studentId: student.id, busUserId: busUser.id, busId: busUser.busId, assignedAt: new Date().toISOString() }]);
+    const ok = await setSupabaseData(assignmentsKey, next);
+    if (ok) setAssignments(next);
+    try {
+      const globalList = await getSupabaseData<({ owner: string } & Assignment)[]>(ASSIGNMENTS_GLOBAL_KEY, []);
+      const owner = (busUser.owner || '').toLowerCase();
+      const filtered = (globalList || []).filter(a => !(a.studentId === student.id && (a as any).owner === owner));
+      const updated = [...filtered, { 
+        owner, 
+        studentId: student.id, 
+        busUserId: busUser.id, 
+        busId: busUser.busId, 
+        assignedAt: new Date().toISOString(),
+        studentName: (student as any).name,
+        class: (student as any).class,
+        section: String((student as any).section ?? '').toUpperCase(),
+        rollNumber: (student as any).rollNumber,
+      }];
+      await setSupabaseData(ASSIGNMENTS_GLOBAL_KEY, updated);
+    } catch {}
+  };
+
+  const removeStudent = async (studentId: string) => {
+    if (!busUser) return;
+    const next = assignments.filter(a => !(a.studentId === studentId && a.busUserId === busUser.id));
+    const ok = await setSupabaseData(assignmentsKey, next);
+    if (ok) setAssignments(next);
+    try {
+      const globalList = await getSupabaseData<({ owner: string } & Assignment)[]>(ASSIGNMENTS_GLOBAL_KEY, []);
+      const owner = (busUser.owner || '').toLowerCase();
+      const updated = (globalList || []).filter(a => !(a.studentId === studentId && (a as any).owner === owner));
+      await setSupabaseData(ASSIGNMENTS_GLOBAL_KEY, updated);
+    } catch {}
+  };
+
+  const startTracking = async () => {
+    if (!busUser) return;
+    if (!('geolocation' in navigator)) {
+      setGpsError('Geolocation not supported');
+      return;
+    }
+    setGpsError(null);
+    const id = navigator.geolocation.watchPosition(async (pos) => {
+      const { latitude, longitude } = pos.coords;
+      setMyLatLng({ lat: latitude, lng: longitude });
+      setGpsError(null); // Clear any previous errors
+      try {
+        const list = await getSupabaseData<any[]>(BUS_LOCATIONS_KEY, []);
+        const owner = (busUser.owner || '').toLowerCase();
+        const keyMatch = (r: any) => r.busUserId === busUser.id && r.owner === owner;
+        const others = (list || []).filter((r) => !keyMatch(r));
+        const updated = [
+          ...others,
+          { owner, busUserId: busUser.id, busId: busUser.busId, lat: latitude, lng: longitude, updatedAt: new Date().toISOString() }
+        ];
+        await setSupabaseData(BUS_LOCATIONS_KEY, updated);
+        setTracking(true);
+      } catch (e) {
+        setGpsError('Failed to update location');
+      }
+    }, (err) => {
+      if (err.code === 3) {
+        setGpsError('GPS timeout - trying again...');
+        // Retry once with lower accuracy
+        setTimeout(() => {
+          navigator.geolocation.getCurrentPosition(
+            (pos) => {
+              setMyLatLng({ lat: pos.coords.latitude, lng: pos.coords.longitude });
+              setGpsError(null);
+            },
+            () => setGpsError('Unable to get location. Please check GPS settings.'),
+            { enableHighAccuracy: false, timeout: 10000 }
+          );
+        }, 1000);
+      } else {
+        setGpsError('Location error. Please enable GPS and try again.');
+      }
+    }, { enableHighAccuracy: true, maximumAge: 5000, timeout: 30000 });
+    setWatchId(id as unknown as number);
+  };
+
+  const stopTracking = async () => {
+    if (watchId != null) {
+      navigator.geolocation.clearWatch(watchId);
+      setWatchId(null);
+    }
+    setTracking(false);
+    setGpsError(null);
+  };
+
+  const mapSrc = useMemo(() => {
+    if (!myLatLng) return '';
+    return `https://maps.google.com/maps?q=${myLatLng.lat},${myLatLng.lng}&z=16&output=embed`;
+  }, [myLatLng]);
+
+  const toBase64 = (file: File) => new Promise<string>((resolve, reject) => {
+    const reader = new FileReader();
+    reader.onload = () => resolve(reader.result as string);
+    reader.onerror = reject;
+    reader.readAsDataURL(file);
+  });
+
+  const onPickImage = async (e: React.ChangeEvent<HTMLInputElement>, idx: 1 | 2) => {
+    const f = e.target.files?.[0];
+    if (!f) return;
+    const b64 = await toBase64(f);
+    if (idx === 1) setImg1(b64); else setImg2(b64);
+  };
+
+  const toggleRecipient = (id: string, checked: boolean) => {
+    setRecipientIds(prev => {
+      const next = new Set(prev);
+      if (checked) next.add(id); else next.delete(id);
+      return next;
+    });
+  };
+
+  const sendMessage = async () => {
+    if (!busUser) return;
+    if (!msgText.trim()) return;
+    const owner = (busUser.owner || '').toLowerCase();
+    const id = `BUSMSG${Date.now()}`;
+    const payload: BusMsg = {
+      id,
+      owner,
+      busUserId: busUser.id,
+      busId: busUser.busId,
+      type: msgType,
+      text: msgText.trim(),
+      image1: img1 || undefined,
+      image2: img2 || undefined,
+      createdAt: new Date().toISOString(),
+      to: msgAudience === 'all' ? 'all' : 'student',
+      studentIds: msgAudience === 'individual' ? Array.from(recipientIds) : undefined,
+    };
+    try {
+      const list = await getSupabaseData<BusMsg[]>(BUS_MESSAGES_GLOBAL_KEY, []);
+      const updated = [...(list || []), payload];
+      await setSupabaseData(BUS_MESSAGES_GLOBAL_KEY, updated);
+      setMessages(updated.filter(m => m.busUserId === busUser.id).sort((a,b) => new Date(b.createdAt).getTime() - new Date(a.createdAt).getTime()));
+      setMsgText(''); setImg1(null); setImg2(null); setRecipientIds(new Set());
+      toast.success('Message sent');
+    } catch (e) {
+      toast.error('Failed to send');
+    }
+  };
+
+  return (
+    <div className="min-h-screen bg-gradient-to-br from-royal via-royal/90 to-gold/20 p-4">
+      <div className="container mx-auto max-w-4xl">
+        <motion.div
+          initial={{ opacity: 0, y: -20 }}
+          animate={{ opacity: 1, y: 0 }}
+          className="flex items-center justify-between mb-6"
+        >
+          <div className="flex items-center gap-3">
+            <div className="w-10 h-10 rounded-full bg-gradient-to-r from-royal to-gold flex items-center justify-center">
+              <Bus className="h-5 w-5 text-white" />
+            </div>
+            <div>
+              <h1 className="text-lg sm:text-2xl font-bold text-white">Bus Dashboard</h1>
+              <p className="text-white/80 text-xs sm:text-sm">Welcome {busUser?.username || ''}</p>
+            </div>
+          </div>
+          <Button onClick={logout} variant="outline" className="text-white border-white/20 hover:bg-white/10">Logout</Button>
+        </motion.div>
+
+        <motion.div initial={{ opacity: 0, y: 20 }} animate={{ opacity: 1, y: 0 }} transition={{ delay: 0.135 }} className="mt-4">
+          <Card className="bg-card/95 backdrop-blur-md border-border/50">
+            <CardHeader className="p-3 sm:p-6">
+              <CardTitle className="text-base sm:text-lg">Message Principal</CardTitle>
+              <CardDescription className="text-xs sm:text-sm">Send a good/bad message to the principal (max 4 images)</CardDescription>
+            </CardHeader>
+            <CardContent className="space-y-3 p-3 sm:p-6">
+              <div className="flex flex-wrap gap-2">
+                <Button size="sm" variant={pMsgType === 'good' ? 'default' : 'outline'} onClick={() => setPMsgType('good')} className="text-xs sm:text-sm">Good ★</Button>
+                <Button size="sm" variant={pMsgType === 'bad' ? 'default' : 'outline'} onClick={() => setPMsgType('bad')} className="text-xs sm:text-sm">Bad ⭕</Button>
+              </div>
+              <Textarea placeholder="Type your message to principal..." value={pMsgText} onChange={(e) => setPMsgText(e.target.value)} className="text-sm min-h-[80px]" />
+              <div className="grid grid-cols-2 gap-2 sm:gap-3">
+                {[0,1,2,3].map(i => (
+                  <div key={i}>
+                    <Input type="file" accept="image/*" onChange={(e) => onPickPImage(e, i)} className="text-xs" />
+                    {pImgs[i] && <img src={pImgs[i] as string} className="mt-1 h-12 w-12 sm:h-16 sm:w-16 object-cover rounded border" />}
+                  </div>
+                ))}
+              </div>
+              <div className="flex justify-end">
+                <Button onClick={sendPrincipalMessage} disabled={!pMsgText.trim()} size="sm" className="text-xs sm:text-sm w-full sm:w-auto">Send to Principal</Button>
+              </div>
+
+              {principalMsgs.filter(m => m.from === 'principal').length > 0 && (
+                <div className="pt-2">
+                  <div className="text-xs sm:text-sm font-medium mb-2">Replies from Principal</div>
+                  <div className="space-y-2 max-h-64 overflow-auto pr-1">
+                    {principalMsgs.filter(m => m.from === 'principal').slice(0, 10).map(m => (
+                      <div key={m.id} className="border rounded p-2">
+                        <div className="text-[10px] sm:text-xs text-muted-foreground mb-1">{new Date(m.createdAt).toLocaleString()}</div>
+                        <div className="text-xs sm:text-sm">{m.text}</div>
+                        <div className="flex gap-1 sm:gap-2 mt-1">
+                          {(m.images || []).map((src, idx) => (
+                            <img key={idx} src={src} className="h-12 w-12 sm:h-14 sm:w-14 object-cover rounded border" />
+                          ))}
+                        </div>
+                      </div>
+                    ))}
+                  </div>
+                </div>
+              )}
+            </CardContent>
+          </Card>
+        </motion.div>
+
+        <motion.div initial={{ opacity: 0, y: 20 }} animate={{ opacity: 1, y: 0 }} transition={{ delay: 0.1 }}>
+          <Card className="bg-card/95 backdrop-blur-md border-border/50">
+            <CardHeader className="p-3 sm:p-6">
+              <CardTitle className="text-base sm:text-lg">Current Assignment</CardTitle>
+              <CardDescription className="text-xs sm:text-sm">Basic details of your route and bus</CardDescription>
+            </CardHeader>
+            <CardContent className="p-3 sm:p-6">
+              {busUser ? (
+                <div className="grid gap-3 sm:gap-4 grid-cols-2">
+                  <div>
+                    <div className="text-xs sm:text-sm text-muted-foreground">Bus ID</div>
+                    <div className="font-mono text-xs sm:text-base">{busUser.busId}</div>
+                  </div>
+                  <div>
+                    <div className="text-sm text-muted-foreground">Status</div>
+                    <Badge variant={busUser.status === 'active' ? 'default' : 'destructive'}>
+                      {busUser.status}
+                    </Badge>
+                  </div>
+                  <div>
+                    <div className="text-sm text-muted-foreground">Route</div>
+                    <div className="font-medium">{busUser.routeName || 'N/A'}</div>
+                  </div>
+                  <div>
+                    <div className="text-sm text-muted-foreground">Bus Number</div>
+                    <div className="font-medium">{busUser.busNumber || 'N/A'}</div>
+                  </div>
+                  <div>
+                    <div className="text-sm text-muted-foreground">Driver</div>
+                    <div className="font-medium">{busUser.driverName || 'N/A'}</div>
+                  </div>
+                  <div>
+                    <div className="text-sm text-muted-foreground">Driver Phone</div>
+                    <div className="font-medium">{busUser.driverPhone || 'N/A'}</div>
+                  </div>
+                </div>
+              ) : (
+                <div className="text-muted-foreground">Loading your details…</div>
+              )}
+            </CardContent>
+          </Card>
+        </motion.div>
+
+        <motion.div initial={{ opacity: 0, y: 20 }} animate={{ opacity: 1, y: 0 }} transition={{ delay: 0.13 }} className="mt-4">
+          <Card className="bg-card/95 backdrop-blur-md border-border/50">
+            <CardHeader className="p-3 sm:p-6">
+              <CardTitle className="text-base sm:text-lg">Send Messages</CardTitle>
+              <CardDescription className="text-xs sm:text-sm">Send good/bad messages to your selected students</CardDescription>
+            </CardHeader>
+            <CardContent className="space-y-3 p-3 sm:p-6">
+              <div className="flex flex-wrap gap-2">
+                <Button size="sm" variant={msgType === 'good' ? 'default' : 'outline'} onClick={() => setMsgType('good')} className="text-xs sm:text-sm">Good ★</Button>
+                <Button size="sm" variant={msgType === 'bad' ? 'default' : 'outline'} onClick={() => setMsgType('bad')} className="text-xs sm:text-sm">Bad ⭕</Button>
+                <Select value={msgAudience} onValueChange={(v) => setMsgAudience(v as any)}>
+                  <SelectTrigger className="w-48"><SelectValue placeholder="Audience" /></SelectTrigger>
+                  <SelectContent>
+                    <SelectItem value="all">All selected students</SelectItem>
+                    <SelectItem value="individual">Individual students</SelectItem>
+                  </SelectContent>
+                </Select>
+              </div>
+              {msgAudience === 'individual' && (
+                <div className="grid sm:grid-cols-2 gap-2 max-h-44 overflow-auto pr-1">
+                  {myAssigned.map(a => {
+                    const s = students.find(st => st.id === a.studentId);
+                    if (!s) return null;
+                    const checked = recipientIds.has(s.id);
+                    return (
+                      <label key={s.id} className="flex items-center gap-2 border rounded p-2">
+                        <Checkbox checked={checked} onCheckedChange={(v: any) => toggleRecipient(s.id, Boolean(v))} />
+                        <div>
+                          <div className="text-sm font-medium">{(s as any).name}</div>
+                          <div className="text-xs text-muted-foreground">Class {(s as any).class} • Section {(s as any).section} • Roll {(s as any).rollNumber}</div>
+                        </div>
+                      </label>
+                    );
+                  })}
+                </div>
+              )}
+              <div>
+                <Textarea placeholder="Type your message..." value={msgText} onChange={(e) => setMsgText(e.target.value)} className="text-sm min-h-[80px]" />
+              </div>
+              <div className="grid grid-cols-2 gap-2 sm:flex sm:flex-wrap sm:gap-3">
+                <div>
+                  <Input type="file" accept="image/*" onChange={(e) => onPickImage(e, 1)} className="text-xs" />
+                  {img1 && <img src={img1} alt="img1" className="mt-1 h-12 w-12 sm:h-16 sm:w-16 object-cover rounded border" />}
+                </div>
+                <div>
+                  <Input type="file" accept="image/*" onChange={(e) => onPickImage(e, 2)} className="text-xs" />
+                  {img2 && <img src={img2} alt="img2" className="mt-1 h-12 w-12 sm:h-16 sm:w-16 object-cover rounded border" />}
+                </div>
+              </div>
+              <div className="flex justify-end">
+                <Button onClick={sendMessage} size="sm" className="text-xs sm:text-sm w-full sm:w-auto">Send</Button>
+              </div>
+
+              {messages.length > 0 && (
+                <div className="pt-3">
+                  <div className="text-xs sm:text-sm font-medium mb-2">Recent Messages</div>
+                  <div className="space-y-2 max-h-64 overflow-auto pr-1">
+                    {messages.slice(0, 10).map(m => (
+                      <div key={m.id} className="border rounded p-2 flex items-start gap-2">
+                        <div className={m.type === 'good' ? 'text-green-500' : 'text-red-500'}>{m.type === 'good' ? '★' : '⭕'}</div>
+                        <div className="flex-1 min-w-0">
+                          <div className="text-xs sm:text-sm">{m.text}</div>
+                          <div className="text-[10px] sm:text-xs text-muted-foreground">{new Date(m.createdAt).toLocaleString()}</div>
+                          <div className="flex gap-1 sm:gap-2 mt-1">
+                            {m.image1 && <img src={m.image1} className="h-12 w-12 sm:h-14 sm:w-14 object-cover rounded border" />}
+                            {m.image2 && <img src={m.image2} className="h-12 w-12 sm:h-14 sm:w-14 object-cover rounded border" />}
+                          </div>
+                        </div>
+                      </div>
+                    ))}
+                  </div>
+                </div>
+              )}
+            </CardContent>
+          </Card>
+        </motion.div>
+
+        <motion.div initial={{ opacity: 0, y: 20 }} animate={{ opacity: 1, y: 0 }} transition={{ delay: 0.12 }} className="mt-4">
+          <Card className="bg-card/95 backdrop-blur-md border-border/50">
+            <CardHeader className="p-3 sm:p-6">
+              <CardTitle className="text-base sm:text-lg">Live Tracking</CardTitle>
+              <CardDescription className="text-xs sm:text-sm">Share your live location with students</CardDescription>
+            </CardHeader>
+            <CardContent className="p-3 sm:p-6">
+              <div className="flex flex-col sm:flex-row items-stretch sm:items-center gap-2">
+                {!tracking ? (
+                  <Button onClick={startTracking} size="sm" className="text-xs sm:text-sm">Start Tracking</Button>
+                ) : (
+                  <Button variant="outline" onClick={stopTracking} size="sm" className="text-xs sm:text-sm">Stop Tracking</Button>
+                )}
+                {gpsError && <span className="text-destructive text-[10px] sm:text-sm">{gpsError}</span>}
+              </div>
+              <div className="mt-3 w-full h-48 sm:h-64 rounded-lg overflow-hidden border border-border/50 bg-muted">
+                {tracking && myLatLng ? (
+                  apiKey && mapsReady ? (
+                    <div ref={mapRef} className="w-full h-full" />
+                  ) : (
+                    <iframe title="bus-self-map" src={mapSrc} className="w-full h-full" loading="lazy" referrerPolicy="no-referrer-when-downgrade" />
+                  )
+                ) : (
+                  <div className="w-full h-full flex items-center justify-center text-muted-foreground text-sm">
+                    {myLatLng && !tracking ? 'Tracking stopped' : 'Start tracking to show your live map'}
+                  </div>
+                )}
+              </div>
+            </CardContent>
+          </Card>
+        </motion.div>
+
+        <motion.div initial={{ opacity: 0, y: 20 }} animate={{ opacity: 1, y: 0 }} transition={{ delay: 0.15 }} className="mt-4">
+          <Card className="bg-card/95 backdrop-blur-md border-border/50">
+            <CardHeader className="p-3 sm:p-6">
+              <CardTitle className="text-base sm:text-lg">Students</CardTitle>
+              <CardDescription className="text-xs sm:text-sm">Select valid students created by teachers</CardDescription>
+            </CardHeader>
+            <CardContent className="p-3 sm:p-6">
+              <div className="mb-4 grid grid-cols-1 md:grid-cols-4 gap-3">
+                <div>
+                  <label className="text-xs text-muted-foreground">Class</label>
+                  <Select value={classFilter} onValueChange={setClassFilter}>
+                    <SelectTrigger className="mt-1"><SelectValue placeholder="All" /></SelectTrigger>
+                    <SelectContent>
+                      {classOptions.map(opt => (
+                        <SelectItem key={opt} value={opt}>{opt === 'all' ? 'All' : opt}</SelectItem>
+                      ))}
+                    </SelectContent>
+                  </Select>
+                </div>
+                <div>
+                  <label className="text-xs text-muted-foreground">Section</label>
+                  <Select value={sectionFilter} onValueChange={setSectionFilter}>
+                    <SelectTrigger className="mt-1"><SelectValue placeholder="All" /></SelectTrigger>
+                    <SelectContent>
+                      {sectionOptions.map(opt => (
+                        <SelectItem key={opt} value={opt}>{opt === 'all' ? 'All' : opt}</SelectItem>
+                      ))}
+                    </SelectContent>
+                  </Select>
+                </div>
+                <div>
+                  <label className="text-xs text-muted-foreground">Show</label>
+                  <Select value={availMode} onValueChange={(v) => setAvailMode(v as any)}>
+                    <SelectTrigger className="mt-1"><SelectValue placeholder="All" /></SelectTrigger>
+                    <SelectContent>
+                      <SelectItem value="all">All</SelectItem>
+                      <SelectItem value="not_selected">Not Selected</SelectItem>
+                      <SelectItem value="selected_only">Selected (mine)</SelectItem>
+                    </SelectContent>
+                  </Select>
+                </div>
+                <div className="flex items-end">
+                  <Button variant="outline" className="w-full" onClick={() => { setClassFilter('all'); setSectionFilter('all'); setAvailMode('all'); setAvailSearch(''); setSelectedSearch(''); }}>Clear Filters</Button>
+                </div>
+              </div>
+
+              <div className="grid gap-4 sm:gap-6 sm:grid-cols-2">
+                <div>
+                  <div className="flex items-center justify-between mb-3">
+                    <div className="font-medium">Available</div>
+                    <Input placeholder="Search name, class, section, roll" value={availSearch} onChange={(e) => setAvailSearch(e.target.value)} className="w-full sm:w-56" />
+                  </div>
+                  <div className="space-y-2 max-h-80 overflow-auto pr-1">
+                    {availableStudents.length === 0 ? (
+                      <div className="text-sm text-muted-foreground">No students found</div>
+                    ) : (
+                      availableStudents.map((s) => {
+                        const mine = myAssigned.some(a => a.studentId === s.id);
+                        const taken = assignments.some(a => a.studentId === s.id && a.busUserId !== busUser?.id);
+                        return (
+                          <div key={s.id} className="flex items-center justify-between rounded border border-border/50 p-2">
+                            <div>
+                              <div className="font-medium">{s.name}</div>
+                              <div className="text-xs text-muted-foreground">Class {s.class} • Section {s.section} • Roll {s.rollNumber}</div>
+                            </div>
+                            <Button size="sm" disabled={taken} onClick={() => addStudent(s)}>
+                              {mine ? 'Added' : taken ? 'Assigned' : 'Add'}
+                            </Button>
+                          </div>
+                        );
+                      })
+                    )}
+                  </div>
+                </div>
+                <div>
+                  <div className="flex items-center justify-between mb-3">
+                    <div className="font-medium">Selected</div>
+                    <Input placeholder="Search selected..." value={selectedSearch} onChange={(e) => setSelectedSearch(e.target.value)} className="w-full sm:w-56" />
+                  </div>
+                  <div className="space-y-2 max-h-80 overflow-auto pr-1">
+                    {selectedItems.length === 0 ? (
+                      <div className="text-sm text-muted-foreground">No students selected</div>
+                    ) : (
+                      selectedItems.map(({ a, s }) => (
+                        <div key={a.studentId} className="flex items-center justify-between rounded border border-border/50 p-2">
+                          <div>
+                            <div className="font-medium">{s.name}</div>
+                            <div className="text-xs text-muted-foreground">Class {s.class} • Section {s.section} • Roll {s.rollNumber}</div>
+                          </div>
+                          <Button size="sm" variant="outline" onClick={() => removeStudent(s.id)}>Remove</Button>
+                        </div>
+                      ))
+                    )}
+                  </div>
+                </div>
+              </div>
+            </CardContent>
+          </Card>
+        </motion.div>
+      </div>
+    </div>
+  );
+};
+
+export default BusDashboard;
