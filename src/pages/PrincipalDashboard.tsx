@@ -28,8 +28,7 @@ import {
   Volume2,
   Mail,
   Copy,
-  Image as ImageIcon,
-  Trash2
+  Image as ImageIcon
 } from "lucide-react";
 import { Bus } from "lucide-react";
 import { Button } from "@/components/ui/button-variants";
@@ -529,7 +528,7 @@ Teacher ID: ${teacherId}`);
   const loadAdmissions = async () => {
     try {
       console.log('[PrincipalDashboard] Loading admissions directly from Supabase...');
-
+      
       // Direct Supabase query without localStorage fallback
       const { data, error } = await supabase
         .from('app_state')
@@ -548,15 +547,15 @@ Teacher ID: ${teacherId}`);
           const parsedData = JSON.parse(data.value);
           console.log('[PrincipalDashboard] Raw Supabase data:', parsedData);
           console.log('[PrincipalDashboard] Data type:', typeof parsedData, 'Is array:', Array.isArray(parsedData));
-
+          
           // Ensure data is always an array
           const safeData = Array.isArray(parsedData) ? parsedData : [];
           console.log('[PrincipalDashboard] Safe admission data length:', safeData.length);
-
+          
           if (safeData.length > 0) {
             console.log('[PrincipalDashboard] First admission:', safeData[0]);
           }
-
+          
           setAdmissions(safeData);
         } catch (parseError) {
           console.error('[PrincipalDashboard] Error parsing Supabase data:', parseError);
@@ -666,7 +665,7 @@ Teacher ID: ${teacherId}`);
   // Delete selected contact forms
   const handleDeleteSelectedContactForms = async () => {
     if (selectedContactForms.length === 0) return;
-
+    
     if (!window.confirm(`Are you sure you want to delete ${selectedContactForms.length} contact form(s)?`)) {
       return;
     }
@@ -1726,15 +1725,15 @@ Teacher ID: ${teacherId}`);
                       console.log('[DEBUG] Checking both localStorage and Supabase data...');
                       const localData = localStorage.getItem('royal-academy-admissions');
                       console.log('[DEBUG] localStorage data:', localData);
-
+                      
                       // Also check Supabase directly
                       supabase.from('app_state').select('value').eq('key', 'royal-academy-admissions').then(({ data, error }) => {
                         console.log('[DEBUG] Supabase data:', data);
                         console.log('[DEBUG] Supabase error:', error);
-
+                        
                         let localCount = 0;
                         let supabaseCount = 0;
-
+                        
                         if (localData) {
                           try {
                             const parsed = JSON.parse(localData);
@@ -1743,7 +1742,7 @@ Teacher ID: ${teacherId}`);
                             console.error('[DEBUG] Parse error:', e);
                           }
                         }
-
+                        
                         if (data && data.value) {
                           try {
                             const parsed = JSON.parse(data.value);
@@ -1752,7 +1751,7 @@ Teacher ID: ${teacherId}`);
                             console.error('[DEBUG] Supabase parse error:', e);
                           }
                         }
-
+                        
                         alert(`Data Status:\nLocalStorage: ${localCount} records\nSupabase: ${supabaseCount} records\nCurrent state: ${admissions.length} records`);
                       });
                     }} className="text-xs">
@@ -3086,7 +3085,7 @@ Teacher ID: ${teacherId}`);
                                   <div className="absolute top-1 left-1 opacity-0 group-hover:opacity-100 transition-opacity text-gold">
                                     <Edit className="h-4 w-4" />
                                   </div>
-
+                                  
                                   <div className="flex items-center justify-between mb-2">
                                     <span className="text-xs font-medium text-muted-foreground">
                                       {period.time}
@@ -3219,7 +3218,7 @@ Teacher ID: ${teacherId}`);
                           if (existingTimetable) {
                             try {
                               const timetableData = JSON.parse(existingTimetable);
-
+                              
                               // Clear all periods for each day with proper null checks
                               if (timetableData && timetableData.schedule && Array.isArray(timetableData.schedule)) {
                                 timetableData.schedule.forEach((daySchedule: any) => {
@@ -3227,16 +3226,16 @@ Teacher ID: ${teacherId}`);
                                     daySchedule.periods = [];
                                   }
                                 });
-
+                                
                                 // Update lastUpdated timestamp
                                 timetableData.lastUpdated = new Date().toISOString();
-
+                                
                                 // Save back to localStorage
                                 localStorage.setItem(timetableKey, JSON.stringify(timetableData));
-
+                                
                                 // Also save to Supabase
                                 setSupabaseData(timetableKey, timetableData);
-
+                                
                                 alert(`All periods cleared for Class ${selectedTimetableClass}${selectedTimetableSection}!`);
                                 // Force re-render to show empty state
                                 setSelectedTimetableClass(selectedTimetableClass);
@@ -3263,10 +3262,10 @@ Teacher ID: ${teacherId}`);
                         if (confirm(`Delete entire timetable for Class ${selectedTimetableClass}${selectedTimetableSection}? This action cannot be undone.`)) {
                           const timetableKey = `royal-academy-timetable-${selectedTimetableClass}${selectedTimetableSection}`;
                           localStorage.removeItem(timetableKey);
-
+                          
                           // Also remove from Supabase
                           setSupabaseData(timetableKey, null);
-
+                          
                           alert(`Timetable deleted for Class ${selectedTimetableClass}${selectedTimetableSection}!`);
                           // Force re-render to show empty state
                           setSelectedTimetableClass(selectedTimetableClass);
@@ -3437,8 +3436,7 @@ Teacher ID: ${teacherId}`);
             <motion.div
               initial={{ opacity: 0, y: 20 }}
               animate={{ opacity: 1, y: 0 }}
-              transition={{ delay: 0.2 }}
-              className="mt-8"
+              className="space-y-6"
             >
               <div className="bg-card/95 backdrop-blur-md rounded-xl p-6 border border-border/50">
                 <div className="flex items-center justify-between mb-6">
@@ -3459,6 +3457,7 @@ Teacher ID: ${teacherId}`);
             </motion.div>
           )}
 
+          {/* Branding Manager Section */}
           {activeSection === "events" && (
             <motion.div
               initial={{ opacity: 0, y: 20 }}
@@ -3643,7 +3642,7 @@ Teacher ID: ${teacherId}`);
                     Back to Dashboard
                   </Button>
                 </div>
-
+                
                 {/* Search Bar and Actions */}
                 <div className="flex flex-col md:flex-row md:items-center md:justify-between gap-4 mb-6">
                   <div className="relative flex-1">
@@ -3655,7 +3654,7 @@ Teacher ID: ${teacherId}`);
                       className="pl-10"
                     />
                   </div>
-
+                  
                   {/* Select All and Delete Buttons */}
                   <div className="flex gap-2">
                     <Button
@@ -4158,7 +4157,7 @@ Teacher ID: ${teacherId}`);
               <motion.div
                 initial={{ opacity: 0, scale: 0.9 }}
                 animate={{ opacity: 1, scale: 1 }}
-                className="bg-card rounded-lg sm:rounded-xl w-full max-w-[100vw-24px] sm:max-w-lg border border-border/50 flex flex-col max-h-[85vh] sm:max-h-[90vh] mx-3 sm:mx-0"
+                className="bg-card rounded-lg sm:rounded-xl w-full max-w-[calc(100vw-24px)] sm:max-w-lg border border-border/50 flex flex-col max-h-[85vh] sm:max-h-[90vh] mx-3 sm:mx-0"
               >
                 {/* Fixed Header */}
                 <div className="flex items-center justify-between p-4 sm:p-6 border-b border-border/50 flex-shrink-0">
@@ -4521,8 +4520,7 @@ Teacher ID: ${teacherId}`);
           </Suspense>
         )}
       </div>
-    </div>
-  );
+    );
 };
 
 export default PrincipalDashboard;
