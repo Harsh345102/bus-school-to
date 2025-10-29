@@ -4527,5 +4527,3 @@ Teacher ID: ${teacherId}`);
 };
 
 export default PrincipalDashboard;
-
-export default PrincipalDashboard;
