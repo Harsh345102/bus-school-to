@@ -4546,7 +4546,8 @@ Teacher ID: ${teacherId}`);
           )}
         </div>
       </div>
-    );
+    </div>
+  );
 };
 
 export default PrincipalDashboard;
