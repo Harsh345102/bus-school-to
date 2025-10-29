@@ -4510,19 +4510,22 @@ Teacher ID: ${teacherId}`);
             </motion.div>
           )}
 
-        {/* Document Viewer Modal */}
-        {documentViewer.show && (
-          <Suspense fallback={<RouteLoader />}>
-            <DocumentViewer
-              documentUrl={documentViewer.url}
-              documentName={documentViewer.name}
-              onClose={() => setDocumentViewer({ show: false, url: '', name: '' })}
-            />
-          </Suspense>
-        )}
+          {/* Document Viewer Modal */}
+          {documentViewer.show && (
+            <Suspense fallback={<RouteLoader />}>
+              <DocumentViewer
+                documentUrl={documentViewer.url}
+                documentName={documentViewer.name}
+                onClose={() => setDocumentViewer({ show: false, url: '', name: '' })}
+              />
+            </Suspense>
+          )}
+        </div>
       </div>
     </div>
   );
 };
+
+export default PrincipalDashboard;
 
 export default PrincipalDashboard;
