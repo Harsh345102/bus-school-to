@@ -238,7 +238,7 @@ const BusDashboard: React.FC = () => {
   // START EDITING PRINCIPAL MESSAGE
   const startEditPrincipalMessage = (msg: BusPrincipalMsg) => {
     setEditingPrincipalMessageId(msg.id);
-    setPMsgType(msg.type);
+    setPMsgType(msg.type === 'reply' ? 'good' : msg.type);
     setPMsgText(msg.text);
     setPImgs(msg.images && msg.images.length > 0 ? [...msg.images, null, null, null].slice(0, 4) : [null, null, null, null]);
   };
@@ -582,11 +582,13 @@ const BusDashboard: React.FC = () => {
           text: msgText.trim(),
           image1: img1 || undefined,
           image2: img2 || undefined,
-          to: msgAudience === 'all' ? 'all' : 'student',
+          to: msgAudience === 'all' ? 'all' : ('student' as const),
           studentIds: msgAudience === 'individual' ? Array.from(recipientIds) : undefined,
         } : m
       );
       await setSupabaseData(BUS_MESSAGES_GLOBAL_KEY, updated);
+      // Force localStorage update to ensure sync
+      localStorage.setItem(BUS_MESSAGES_GLOBAL_KEY, JSON.stringify(updated));
       setMessages(updated.filter(m => m.busUserId === busUser.id).sort((a,b) => new Date(b.createdAt).getTime() - new Date(a.createdAt).getTime()));
       setMsgText(''); setImg1(null); setImg2(null); setRecipientIds(new Set());
       setEditingMessageId(null);
@@ -604,6 +606,8 @@ const BusDashboard: React.FC = () => {
       const list = await getSupabaseData<BusMsg[]>(BUS_MESSAGES_GLOBAL_KEY, []);
       const updated = (list || []).filter(m => m.id !== id);
       await setSupabaseData(BUS_MESSAGES_GLOBAL_KEY, updated);
+      // Force localStorage update to ensure sync
+      localStorage.setItem(BUS_MESSAGES_GLOBAL_KEY, JSON.stringify(updated));
       setMessages(updated.filter(m => m.busUserId === busUser.id).sort((a,b) => new Date(b.createdAt).getTime() - new Date(a.createdAt).getTime()));
       toast.success('Message deleted');
     } catch (e) {
@@ -627,7 +631,7 @@ const BusDashboard: React.FC = () => {
 
   const handleEditPrincipalMessage = (msg: BusPrincipalMsg) => {
     setEditingPrincipalMessageId(msg.id);
-    setPMsgType(msg.type);
+    setPMsgType(msg.type === 'reply' ? 'good' : msg.type);
     setPMsgText(msg.text);
     setPImgs(msg.images && msg.images.length > 0 ? [...msg.images, null, null, null].slice(0, 4) : [null, null, null, null]);
   };
@@ -834,9 +838,9 @@ const BusDashboard: React.FC = () => {
                         <div className="flex-1 min-w-0">
                           <div className="text-xs sm:text-sm flex items-center justify-between">
                             <div>{m.text}</div>
-                            <div>
-                              <Button size="xs" variant="outline" className="mr-1" onClick={() => handleEditMessage(m)}><Edit className="h-3 w-3"/></Button>
-                              <Button size="xs" variant="destructive" onClick={() => deleteMessage(m.id)}><Trash2 className="h-3 w-3"/></Button>
+                            <div className="flex gap-1">
+                              <Button size="sm" variant="outline" className="h-6 w-6 p-0" onClick={() => handleEditMessage(m)}><Edit className="h-3 w-3"/></Button>
+                              <Button size="sm" variant="destructive" className="h-6 w-6 p-0" onClick={() => deleteMessage(m.id)}><Trash2 className="h-3 w-3"/></Button>
                             </div>
                           </div>
                           <div className="text-[10px] sm:text-xs text-muted-foreground">{new Date(m.createdAt).toLocaleString()}</div>
