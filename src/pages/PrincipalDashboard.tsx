@@ -1,4 +1,4 @@
-import { useState, useEffect, useRef } from "react";
+import { useState, useEffect, useRef, lazy, Suspense } from "react";
 import { motion } from "framer-motion";
 import { useNavigate } from "react-router-dom";
 import { 
@@ -34,26 +34,28 @@ import { Bus } from "lucide-react";
 import { Button } from "@/components/ui/button-variants";
 import { Input } from "@/components/ui/input";
 import { Textarea } from "@/components/ui/textarea";
-import TeacherManager from "@/components/TeacherManager";
-import HomepageEditor from "@/components/HomepageEditor";
-import AnnouncementManager from "@/components/AnnouncementManager";
-import GalleryManagerSimple from "@/components/GalleryManagerSimple";
-import AboutPageManager from "@/components/AboutPageManager";
-import CourseManager from "@/components/CourseManager";
-import TopScorersManager from "@/components/TopScorersManager";
-import AdmissionsPageManager from "@/components/AdmissionsPageManager";
-import DocumentViewer from "@/components/DocumentViewer";
-import BrandingManager from "@/components/BrandingManager";
-import EventsManager from "@/components/EventsManager";
-import CategoryManager from "@/components/CategoryManager";
-import AcademicsManager from "@/components/AcademicsManager";
-import FacilitiesManager from "@/components/FacilitiesManager";
-import AudioMessageManager from "@/components/AudioMessageManager";
-import YearlyBookManager from "@/components/YearlyBookManager";
-import ExamRoutineManager from "@/components/ExamRoutineManager";
-import TopScorersLearnMoreManager from "@/components/TopScorersLearnMoreManager";
 import { getSupabaseData, setSupabaseData, subscribeToSupabaseChanges } from "@/lib/supabaseHelpers";
 import { supabase } from "@/lib/supabaseClient";
+import RouteLoader from "@/components/RouteLoader";
+
+const TeacherManager = lazy(() => import("@/components/TeacherManager"));
+const HomepageEditor = lazy(() => import("@/components/HomepageEditor"));
+const AnnouncementManager = lazy(() => import("@/components/AnnouncementManager"));
+const GalleryManagerSimple = lazy(() => import("@/components/GalleryManagerSimple"));
+const AboutPageManager = lazy(() => import("@/components/AboutPageManager"));
+const CourseManager = lazy(() => import("@/components/CourseManager"));
+const TopScorersManager = lazy(() => import("@/components/TopScorersManager"));
+const AdmissionsPageManager = lazy(() => import("@/components/AdmissionsPageManager"));
+const DocumentViewer = lazy(() => import("@/components/DocumentViewer"));
+const BrandingManager = lazy(() => import("@/components/BrandingManager"));
+const EventsManager = lazy(() => import("@/components/EventsManager"));
+const CategoryManager = lazy(() => import("@/components/CategoryManager"));
+const AcademicsManager = lazy(() => import("@/components/AcademicsManager"));
+const FacilitiesManager = lazy(() => import("@/components/FacilitiesManager"));
+const AudioMessageManager = lazy(() => import("@/components/AudioMessageManager"));
+const YearlyBookManager = lazy(() => import("@/components/YearlyBookManager"));
+const ExamRoutineManager = lazy(() => import("@/components/ExamRoutineManager"));
+const TopScorersLearnMoreManager = lazy(() => import("@/components/TopScorersLearnMoreManager"));
 
 // Notification interfaces
 interface Notification {
@@ -1481,7 +1483,9 @@ Teacher ID: ${teacherId}`);
                     Back to Dashboard
                   </Button>
                 </div>
-                <TeacherManager />
+                <Suspense fallback={<RouteLoader />}>
+                  <TeacherManager />
+                </Suspense>
               </div>
             </motion.div>
           )}
@@ -1507,7 +1511,9 @@ Teacher ID: ${teacherId}`);
                     Back to Dashboard
                   </Button>
                 </div>
-                <HomepageEditor />
+                <Suspense fallback={<RouteLoader />}>
+                  <HomepageEditor />
+                </Suspense>
               </div>
             </motion.div>
           )}
@@ -1533,7 +1539,9 @@ Teacher ID: ${teacherId}`);
                     Back to Dashboard
                   </Button>
                 </div>
-                <AnnouncementManager />
+                <Suspense fallback={<RouteLoader />}>
+                  <AnnouncementManager />
+                </Suspense>
               </div>
             </motion.div>
           )}
@@ -1558,7 +1566,9 @@ Teacher ID: ${teacherId}`);
                     Back to Dashboard
                   </Button>
                 </div>
-                <CourseManager />
+                <Suspense fallback={<RouteLoader />}>
+                  <CourseManager />
+                </Suspense>
               </div>
             </motion.div>
           )}
@@ -1583,7 +1593,9 @@ Teacher ID: ${teacherId}`);
                     Back to Dashboard
                   </Button>
                 </div>
-                <GalleryManagerSimple />
+                <Suspense fallback={<RouteLoader />}>
+                  <GalleryManagerSimple />
+                </Suspense>
               </div>
             </motion.div>
           )}
@@ -1608,7 +1620,9 @@ Teacher ID: ${teacherId}`);
                     Back to Dashboard
                   </Button>
                 </div>
-                <AboutPageManager />
+                <Suspense fallback={<RouteLoader />}>
+                  <AboutPageManager />
+                </Suspense>
               </div>
             </motion.div>
           )}
@@ -1915,7 +1929,9 @@ Teacher ID: ${teacherId}`);
                     Back to Dashboard
                   </Button>
                 </div>
-                <TopScorersManager />
+                <Suspense fallback={<RouteLoader />}>
+                  <TopScorersManager />
+                </Suspense>
               </div>
             </motion.div>
           )}
@@ -1940,7 +1956,9 @@ Teacher ID: ${teacherId}`);
                     Back to Dashboard
                   </Button>
                 </div>
-                <YearlyBookManager />
+                <Suspense fallback={<RouteLoader />}>
+                  <YearlyBookManager />
+                </Suspense>
               </div>
             </motion.div>
           )}
@@ -1965,7 +1983,9 @@ Teacher ID: ${teacherId}`);
                     Back to Dashboard
                   </Button>
                 </div>
-                <ExamRoutineManager />
+                <Suspense fallback={<RouteLoader />}>
+                  <ExamRoutineManager />
+                </Suspense>
               </div>
             </motion.div>
           )}
@@ -3372,7 +3392,9 @@ Teacher ID: ${teacherId}`);
                   </Button>
                 </div>
 
-                <AdmissionsPageManager />
+                <Suspense fallback={<RouteLoader />}>
+                  <AdmissionsPageManager />
+                </Suspense>
               </div>
             </motion.div>
           )}
@@ -3398,7 +3420,9 @@ Teacher ID: ${teacherId}`);
                     Back to Dashboard
                   </Button>
                 </div>
-                <EventsManager />
+                <Suspense fallback={<RouteLoader />}>
+                  <EventsManager />
+                </Suspense>
               </div>
             </motion.div>
           )}
@@ -3422,7 +3446,9 @@ Teacher ID: ${teacherId}`);
                     Back to Dashboard
                   </Button>
                 </div>
-                <CategoryManager />
+                <Suspense fallback={<RouteLoader />}>
+                  <CategoryManager />
+                </Suspense>
               </div>
             </motion.div>
           )}
@@ -3445,7 +3471,9 @@ Teacher ID: ${teacherId}`);
                   </Button>
                 </div>
 
-                <BrandingManager />
+                <Suspense fallback={<RouteLoader />}>
+                  <BrandingManager />
+                </Suspense>
               </div>
             </motion.div>
           )}
@@ -3470,7 +3498,9 @@ Teacher ID: ${teacherId}`);
                     Back to Dashboard
                   </Button>
                 </div>
-                <AcademicsManager />
+                <Suspense fallback={<RouteLoader />}>
+                  <AcademicsManager />
+                </Suspense>
               </div>
             </motion.div>
           )}
@@ -3495,7 +3525,9 @@ Teacher ID: ${teacherId}`);
                     Back to Dashboard
                   </Button>
                 </div>
-                <FacilitiesManager />
+                <Suspense fallback={<RouteLoader />}>
+                  <FacilitiesManager />
+                </Suspense>
               </div>
             </motion.div>
           )}
@@ -3522,7 +3554,9 @@ Teacher ID: ${teacherId}`);
                     Back to Dashboard
                   </Button>
                 </div>
-                <AudioMessageManager principalEmail={principalEmail} />
+                <Suspense fallback={<RouteLoader />}>
+                  <AudioMessageManager principalEmail={principalEmail} />
+                </Suspense>
               </div>
             </motion.div>
           )}
@@ -4410,18 +4444,22 @@ Teacher ID: ${teacherId}`);
                     Back to Dashboard
                   </Button>
                 </div>
-                <TopScorersLearnMoreManager />
+                <Suspense fallback={<RouteLoader />}>
+                  <TopScorersLearnMoreManager />
+                </Suspense>
               </div>
             </motion.div>
           )}
 
         {/* Document Viewer Modal */}
         {documentViewer.show && (
-          <DocumentViewer
-            documentUrl={documentViewer.url}
-            documentName={documentViewer.name}
-            onClose={() => setDocumentViewer({ show: false, url: '', name: '' })}
-          />
+          <Suspense fallback={<RouteLoader />}>
+            <DocumentViewer
+              documentUrl={documentViewer.url}
+              documentName={documentViewer.name}
+              onClose={() => setDocumentViewer({ show: false, url: '', name: '' })}
+            />
+          </Suspense>
         )}
       </div>
     );
