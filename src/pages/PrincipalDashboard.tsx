@@ -275,6 +275,8 @@ const PrincipalDashboard = () => {
     reader.readAsDataURL(file);
   });
 
+  const [editingBusReplyId, setEditingBusReplyId] = useState<string | null>(null);
+
   const onPickBusReplyImage = async (e: React.ChangeEvent<HTMLInputElement>, idx: number) => {
     const f = e.target.files?.[0];
     if (!f) return;
@@ -303,6 +305,46 @@ const PrincipalDashboard = () => {
     await setSupabaseData('royal-academy-bus-principal-messages', updated);
     setBusReplyText('');
     setBusReplyImgs([null, null, null, null]);
+    toast.success('Reply sent');
+  };
+
+  const editBusReply = async () => {
+    if (!editingBusReplyId || !busReplyText.trim()) return;
+    try {
+      const list = await getSupabaseData<BusPrincipalMsg[]>('royal-academy-bus-principal-messages', []);
+      const updated = (list || []).map(m =>
+        m.id === editingBusReplyId ? {
+          ...m,
+          text: busReplyText.trim(),
+          images: busReplyImgs.filter(Boolean) as string[],
+        } : m
+      );
+      await setSupabaseData('royal-academy-bus-principal-messages', updated);
+      setBusReplyText('');
+      setBusReplyImgs([null, null, null, null]);
+      setEditingBusReplyId(null);
+      toast.success('Reply updated');
+    } catch (e) {
+      toast.error('Failed to update reply');
+    }
+  };
+
+  const deleteBusReply = async (id: string) => {
+    if (!confirm('Are you sure you want to delete this reply?')) return;
+    try {
+      const list = await getSupabaseData<BusPrincipalMsg[]>('royal-academy-bus-principal-messages', []);
+      const updated = (list || []).filter(m => m.id !== id);
+      await setSupabaseData('royal-academy-bus-principal-messages', updated);
+      toast.success('Reply deleted');
+    } catch (e) {
+      toast.error('Failed to delete reply');
+    }
+  };
+
+  const startEditBusReply = (msg: BusPrincipalMsg) => {
+    setEditingBusReplyId(msg.id);
+    setBusReplyText(msg.text);
+    setBusReplyImgs(msg.images && msg.images.length > 0 ? [...msg.images, null, null, null].slice(0, 4) : [null, null, null, null]);
   };
 
   // Handle teacher account creation
@@ -1245,9 +1287,17 @@ Teacher ID: ${teacherId}`);
                             .sort((a,b) => new Date(a.createdAt).getTime() - new Date(b.createdAt).getTime())
                             .map((m) => (
                               <div key={m.id} className={`border rounded p-2 ${m.from==='principal'?'bg-muted/20':''}`}>
-                                <div className="text-xs text-muted-foreground mb-1">{m.from==='bus' ? (m.driverName || 'Driver') : 'You'} • {new Date(m.createdAt).toLocaleString()}</div>
+                                <div className="flex items-start justify-between mb-1">
+                                  <div className="text-xs text-muted-foreground">{m.from==='bus' ? (m.driverName || 'Driver') : 'You'} • {new Date(m.createdAt).toLocaleString()}</div>
+                                  {m.from === 'principal' && (
+                                    <div className="flex gap-1">
+                                      <Button size="sm" variant="ghost" className="h-5 w-5 p-0" onClick={() => startEditBusReply(m)}><Edit className="h-3 w-3"/></Button>
+                                      <Button size="sm" variant="ghost" className="h-5 w-5 p-0 text-red-600" onClick={() => deleteBusReply(m.id)}><Trash2 className="h-3 w-3"/></Button>
+                                    </div>
+                                  )}
+                                </div>
                                 <div className="text-sm">{m.text}</div>
-                                <div className="flex gap-2 mt-1">
+                                <div className="flex gap-2 mt-1 flex-wrap">
                                   {(m.images || []).map((img, i) => (
                                     <img key={i} src={img} className="h-14 w-14 object-cover rounded border" />
                                   ))}
@@ -1271,8 +1321,15 @@ Teacher ID: ${teacherId}`);
                             </div>
                           ))}
                         </div>
-                        <div className="flex justify-end">
-                          <Button onClick={sendBusReply} disabled={!selectedBusUserId || !busReplyText.trim()}>Send Reply</Button>
+                        <div className="flex justify-end gap-2">
+                          {editingBusReplyId && (
+                            <Button onClick={() => {
+                              setEditingBusReplyId(null);
+                              setBusReplyText('');
+                              setBusReplyImgs([null, null, null, null]);
+                            }} variant="outline">Cancel</Button>
+                          )}
+                          <Button onClick={editingBusReplyId ? editBusReply : sendBusReply} disabled={!selectedBusUserId || !busReplyText.trim()}>{editingBusReplyId ? 'Update' : 'Send'} Reply</Button>
                         </div>
                       </div>
                     </div>

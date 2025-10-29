@@ -235,6 +235,14 @@ const BusDashboard: React.FC = () => {
     }
   };
 
+  // START EDITING PRINCIPAL MESSAGE
+  const startEditPrincipalMessage = (msg: BusPrincipalMsg) => {
+    setEditingPrincipalMessageId(msg.id);
+    setPMsgType(msg.type);
+    setPMsgText(msg.text);
+    setPImgs(msg.images && msg.images.length > 0 ? [...msg.images, null, null, null].slice(0, 4) : [null, null, null, null]);
+  };
+
   // Load Google Maps script if API key present
   useEffect(() => {
     if (!apiKey) return;
@@ -664,34 +672,58 @@ const BusDashboard: React.FC = () => {
                   </div>
                 ))}
               </div>
-              <div className="flex justify-end">
+              <div className="flex justify-end gap-2">
+                {editingPrincipalMessageId && (
+                  <Button onClick={() => {
+                    setEditingPrincipalMessageId(null);
+                    setPMsgText('');
+                    setPImgs([null, null, null, null]);
+                  }} variant="outline" size="sm" className="text-xs sm:text-sm">Cancel</Button>
+                )}
                 <Button onClick={editingPrincipalMessageId ? editPrincipalMessage : sendPrincipalMessage} disabled={!pMsgText.trim()} size="sm" className="text-xs sm:text-sm w-full sm:w-auto">{editingPrincipalMessageId ? 'Update' : 'Send'} to Principal</Button>
               </div>
 
-              {principalMsgs.filter(m => m.from === 'principal').length > 0 && (
-                <div className="pt-2">
-                  <div className="text-xs sm:text-sm font-medium mb-2">Replies from Principal</div>
-                  <div className="space-y-2 max-h-64 overflow-auto pr-1">
-                    {principalMsgs.filter(m => m.from === 'principal').slice(0, 10).map(m => (
-                      <div key={m.id} className="border rounded p-2">
-                        <div className="text-xs sm:text-sm flex items-center justify-between">
-                          <div className="text-muted-foreground">{new Date(m.createdAt).toLocaleString()}</div>
-                          <div>
-                            <Button size="xs" variant="outline" className="mr-1" onClick={() => handleEditPrincipalMessage(m)}><Edit className="h-3 w-3"/></Button>
-                            <Button size="xs" variant="destructive" onClick={() => deletePrincipalMessage(m.id)}><Trash2 className="h-3 w-3"/></Button>
+              {/* Message History */}
+              <div className="pt-4 border-t border-border/50">
+                <div className="text-xs sm:text-sm font-medium mb-3">Message History</div>
+                <div className="space-y-3 max-h-96 overflow-auto pr-1">
+                  {principalMsgs.length === 0 ? (
+                    <div className="text-center text-muted-foreground text-xs sm:text-sm py-4">No messages yet</div>
+                  ) : (
+                    principalMsgs.slice(0, 20).map(m => (
+                      <div key={m.id} className={`border rounded p-2 sm:p-3 ${m.from === 'bus' ? 'bg-blue-500/5 border-blue-500/20' : 'bg-green-500/5 border-green-500/20'}`}>
+                        <div className="flex items-start justify-between mb-2">
+                          <div className="flex-1">
+                            <div className="flex items-center gap-2 mb-1">
+                              <span className={`text-[10px] sm:text-xs font-medium px-2 py-0.5 rounded ${m.from === 'bus' ? 'bg-blue-500/20 text-blue-600' : 'bg-green-500/20 text-green-600'}`}>
+                                {m.from === 'bus' ? 'You' : 'Principal'}
+                              </span>
+                              <span className={`text-[10px] sm:text-xs px-2 py-0.5 rounded ${m.type === 'good' ? 'bg-green-500/20 text-green-600' : m.type === 'bad' ? 'bg-red-500/20 text-red-600' : 'bg-gray-500/20 text-gray-600'}`}>
+                                {m.type === 'good' ? '★ Good' : m.type === 'bad' ? '⭕ Bad' : '↩ Reply'}
+                              </span>
+                            </div>
+                            <div className="text-[10px] sm:text-xs text-muted-foreground">{new Date(m.createdAt).toLocaleString()}</div>
                           </div>
+                          {m.from === 'bus' && (
+                            <div className="flex gap-1">
+                              <Button size="sm" variant="ghost" className="h-6 w-6 p-0" onClick={() => startEditPrincipalMessage(m)}><Edit className="h-3 w-3"/></Button>
+                              <Button size="sm" variant="ghost" className="h-6 w-6 p-0 text-red-600" onClick={() => deletePrincipalMessage(m.id)}><Trash2 className="h-3 w-3"/></Button>
+                            </div>
+                          )}
                         </div>
-                        <div className="text-xs sm:text-sm mt-1">{m.text}</div>
-                        <div className="flex gap-1 sm:gap-2 mt-1">
-                          {(m.images || []).map((src, idx) => (
-                            <img key={idx} src={src} className="h-12 w-12 sm:h-14 sm:w-14 object-cover rounded border" />
-                          ))}
-                        </div>
+                        <div className="text-xs sm:text-sm">{m.text}</div>
+                        {m.images && m.images.length > 0 && (
+                          <div className="flex gap-1 sm:gap-2 mt-2 flex-wrap">
+                            {m.images.map((src, idx) => (
+                              <img key={idx} src={src} className="h-12 w-12 sm:h-16 sm:w-16 object-cover rounded border" />
+                            ))}
+                          </div>
+                        )}
                       </div>
-                    ))}
-                  </div>
+                    ))
+                  )}
                 </div>
-              )}
+              </div>
             </CardContent>
           </Card>
         </motion.div>
