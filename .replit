@@ -21,10 +21,10 @@ author = "agent"
 
 [[workflows.workflow.tasks]]
 task = "workflow.run"
-args = "Start application"
+args = "Start Game"
 
 [[workflows.workflow]]
-name = "Start application"
+name = "Start Game"
 author = "agent"
 
 [[workflows.workflow.tasks]]
@@ -32,14 +32,17 @@ task = "shell.exec"
 args = "npm run dev"
 waitForPort = 5000
 
-[[ports]]
-localPort = 5000
-externalPort = 5000
+[workflows.workflow.metadata]
+outputType = "webview"
 
 [[ports]]
-localPort = 5001
-externalPort = 3000
+localPort = 5000
+externalPort = 80
 
 [[ports]]
 localPort = 8080
 externalPort = 80
+
+[[ports]]
+localPort = 41041
+externalPort = 3000
