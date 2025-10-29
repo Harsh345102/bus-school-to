@@ -28,7 +28,8 @@ import {
   Volume2,
   Mail,
   Copy,
-  Image as ImageIcon
+  Image as ImageIcon,
+  Trash2
 } from "lucide-react";
 import { Bus } from "lucide-react";
 import { Button } from "@/components/ui/button-variants";
