@@ -4,13 +4,14 @@ import { motion } from 'framer-motion';
 import { Button } from '@/components/ui/button';
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from '@/components/ui/card';
 import { Badge } from '@/components/ui/badge';
-import { Bus, Edit, Trash2 } from 'lucide-react';
+import { Bus, Edit, Trash2, Eye } from 'lucide-react';
 import { getSupabaseData, setSupabaseData, subscribeToSupabaseChanges } from '@/lib/supabaseHelpers';
 import { Input } from '@/components/ui/input';
 import { Textarea } from '@/components/ui/textarea';
 import { Checkbox } from '@/components/ui/checkbox';
 import { toast } from 'sonner';
 import { Select, SelectTrigger, SelectValue, SelectContent, SelectItem } from '@/components/ui/select';
+import DocumentViewer from '@/components/DocumentViewer'; // Assuming DocumentViewer is in this path
 
 interface BusUser {
   id: string;
@@ -109,6 +110,10 @@ const BusDashboard: React.FC = () => {
   const [pImgs, setPImgs] = useState<(string | null)[]>([null, null, null, null]);
   const [editingMessageId, setEditingMessageId] = useState<string | null>(null);
   const [editingPrincipalMessageId, setEditingPrincipalMessageId] = useState<string | null>(null);
+
+  // Document viewer state
+  const [showImageViewer, setShowImageViewer] = useState(false);
+  const [selectedImage, setSelectedImage] = useState<{ url: string; name: string } | null>(null);
 
   const assignmentsKey = useMemo(() => {
     const owner = busUser?.owner?.toLowerCase() || (localStorage.getItem('principalEmail') || 'principal.1025@gmail.com').toLowerCase();
@@ -365,11 +370,11 @@ const BusDashboard: React.FC = () => {
   const myAssignedIds = useMemo(() => new Set(myAssigned.map(a => a.studentId)), [myAssigned]);
 
   const classOptions = useMemo(() => {
-    return ['all', '1','2','3','4','5','6','7','8','9','10','11','12'];
+    return ['all','1','2','3','4','5','6','7','8','9','10','11','12'];
   }, []);
 
   const sectionOptions = useMemo(() => {
-    return ['all', 'A','B','C','D','E'];
+    return ['all','A','B','C','D','E'];
   }, []);
 
   const availableStudents = useMemo(() => {
@@ -634,6 +639,14 @@ const BusDashboard: React.FC = () => {
 
   return (
     <div className="min-h-screen bg-gradient-to-br from-royal via-royal/90 to-gold/20 p-4">
+      {showImageViewer && selectedImage && (
+        <DocumentViewer
+          isOpen={showImageViewer}
+          onClose={() => setShowImageViewer(false)}
+          imageUrl={selectedImage.url}
+          imageName={selectedImage.name}
+        />
+      )}
       <div className="container mx-auto max-w-4xl">
         <motion.div
           initial={{ opacity: 0, y: -20 }}
@@ -712,11 +725,59 @@ const BusDashboard: React.FC = () => {
                           )}
                         </div>
                         <div className="text-xs sm:text-sm">{m.text}</div>
-                        {m.images && m.images.length > 0 && (
-                          <div className="flex gap-1 sm:gap-2 mt-2 flex-wrap">
-                            {m.images.map((src, idx) => (
-                              <img key={idx} src={src} className="h-12 w-12 sm:h-16 sm:w-16 object-cover rounded border" />
-                            ))}
+                        {(m.images || m.image1 || m.image2) && (
+                          <div className="flex gap-2 mt-2">
+                            {m.images && m.images.length > 0 ? (
+                              m.images.map((src, idx) => (
+                                <div
+                                  key={idx}
+                                  className="relative group cursor-pointer"
+                                  onClick={() => {
+                                    setSelectedImage({
+                                      url: src,
+                                      name: `${m.from === 'principal' ? 'Principal' : 'Driver'} - Photo ${idx + 1}`
+                                    });
+                                    setShowImageViewer(true);
+                                  }}
+                                >
+                                  <img src={src} className="h-12 w-12 sm:h-16 sm:w-16 object-cover rounded border group-hover:opacity-80 transition-opacity" />
+                                  <div className="absolute inset-0 bg-black/0 group-hover:bg-black/20 rounded transition-colors flex items-center justify-center">
+                                    <Eye className="h-4 w-4 text-white opacity-0 group-hover:opacity-100 transition-opacity" />
+                                  </div>
+                                </div>
+                              ))
+                            ) : (
+                              <>
+                                {m.image1 && (
+                                  <div
+                                    className="relative group cursor-pointer"
+                                    onClick={() => {
+                                      setSelectedImage({ url: m.image1!, name: 'Principal Reply - Photo 1' });
+                                      setShowImageViewer(true);
+                                    }}
+                                  >
+                                    <img src={m.image1} className="h-12 w-12 sm:h-16 sm:w-16 object-cover rounded border group-hover:opacity-80 transition-opacity" />
+                                    <div className="absolute inset-0 bg-black/0 group-hover:bg-black/20 rounded transition-colors flex items-center justify-center">
+                                      <Eye className="h-4 w-4 text-white opacity-0 group-hover:opacity-100 transition-opacity" />
+                                    </div>
+                                  </div>
+                                )}
+                                {m.image2 && (
+                                  <div
+                                    className="relative group cursor-pointer"
+                                    onClick={() => {
+                                      setSelectedImage({ url: m.image2!, name: 'Principal Reply - Photo 2' });
+                                      setShowImageViewer(true);
+                                    }}
+                                  >
+                                    <img src={m.image2} className="h-12 w-12 sm:h-16 sm:w-16 object-cover rounded border group-hover:opacity-80 transition-opacity" />
+                                    <div className="absolute inset-0 bg-black/0 group-hover:bg-black/20 rounded transition-colors flex items-center justify-center">
+                                      <Eye className="h-4 w-4 text-white opacity-0 group-hover:opacity-100 transition-opacity" />
+                                    </div>
+                                  </div>
+                                )}
+                              </>
+                            )}
                           </div>
                         )}
                       </div>
@@ -728,7 +789,7 @@ const BusDashboard: React.FC = () => {
           </Card>
         </motion.div>
 
-        <motion.div initial={{ opacity: 0, y: 20 }} animate={{ opacity: 1, y: 0 }} transition={{ delay: 0.1 }}>
+        <motion.div initial={{ opacity: 0, y: 20 }} animate={{ opacity: 1, y: 0 }} transition={{ delay: 0.1 }} className="mt-4">
           <Card className="bg-card/95 backdrop-blur-md border-border/50">
             <CardHeader className="p-3 sm:p-6">
               <CardTitle className="text-base sm:text-lg">Current Assignment</CardTitle>
