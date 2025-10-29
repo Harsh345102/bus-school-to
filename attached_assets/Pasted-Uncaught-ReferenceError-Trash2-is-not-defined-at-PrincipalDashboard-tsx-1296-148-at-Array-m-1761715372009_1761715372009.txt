@@ -1,0 +1,47 @@
+Uncaught ReferenceError: Trash2 is not defined
+    at PrincipalDashboard.tsx:1296:148
+    at Array.map (<anonymous>)
+    at PrincipalDashboard (PrincipalDashboard.tsx:1289:30)
+    at renderWithHooks (chunk-FJ2A54M7.js?v=e7efa72e:11548:26)
+    at updateFunctionComponent (chunk-FJ2A54M7.js?v=e7efa72e:14582:28)
+    at beginWork (chunk-FJ2A54M7.js?v=e7efa72e:15924:22)
+    at HTMLUnknownElement.callCallback2 (chunk-FJ2A54M7.js?v=e7efa72e:3674:22)
+    at Object.invokeGuardedCallbackDev (chunk-FJ2A54M7.js?v=e7efa72e:3699:24)
+    at invokeGuardedCallback (chunk-FJ2A54M7.js?v=e7efa72e:3733:39)
+    at beginWork$1 (chunk-FJ2A54M7.js?v=e7efa72e:19765:15)Understand this error
+chunk-FJ2A54M7.js?v=e7efa72e:14032 The above error occurred in the <PrincipalDashboard> component:
+
+    at PrincipalDashboard (https://c266fd04-4073-4674-8591-4808b07d3da2-00-14rur69l79yil.spock.replit.dev:3001/src/pages/PrincipalDashboard.tsx?t=1761715337238:72:49)
+    at div
+    at MotionComponent (https://c266fd04-4073-4674-8591-4808b07d3da2-00-14rur69l79yil.spock.replit.dev:3001/node_modules/.vite/deps/framer-motion.js?v=e7efa72e:945:40)
+    at RenderedRoute (https://c266fd04-4073-4674-8591-4808b07d3da2-00-14rur69l79yil.spock.replit.dev:3001/node_modules/.vite/deps/react-router-dom.js?v=e7efa72e:4088:5)
+    at Routes (https://c266fd04-4073-4674-8591-4808b07d3da2-00-14rur69l79yil.spock.replit.dev:3001/node_modules/.vite/deps/react-router-dom.js?v=e7efa72e:4558:5)
+    at Suspense
+    at PresenceChild (https://c266fd04-4073-4674-8591-4808b07d3da2-00-14rur69l79yil.spock.replit.dev:3001/node_modules/.vite/deps/framer-motion.js?v=e7efa72e:121:24)
+    at AnimatePresence (https://c266fd04-4073-4674-8591-4808b07d3da2-00-14rur69l79yil.spock.replit.dev:3001/node_modules/.vite/deps/framer-motion.js?v=e7efa72e:210:26)
+    at AnimatedRoutes (https://c266fd04-4073-4674-8591-4808b07d3da2-00-14rur69l79yil.spock.replit.dev:3001/src/App.tsx?t=1761715337238:157:22)
+    at Router (https://c266fd04-4073-4674-8591-4808b07d3da2-00-14rur69l79yil.spock.replit.dev:3001/node_modules/.vite/deps/react-router-dom.js?v=e7efa72e:4501:15)
+    at BrowserRouter (https://c266fd04-4073-4674-8591-4808b07d3da2-00-14rur69l79yil.spock.replit.dev:3001/node_modules/.vite/deps/react-router-dom.js?v=e7efa72e:5247:5)
+    at Provider (https://c266fd04-4073-4674-8591-4808b07d3da2-00-14rur69l79yil.spock.replit.dev:3001/node_modules/.vite/deps/chunk-O2CNVHOO.js?v=e7efa72e:22:15)
+    at TooltipProvider (https://c266fd04-4073-4674-8591-4808b07d3da2-00-14rur69l79yil.spock.replit.dev:3001/node_modules/.vite/deps/@radix-ui_react-tooltip.js?v=e7efa72e:58:5)
+    at O (https://c266fd04-4073-4674-8591-4808b07d3da2-00-14rur69l79yil.spock.replit.dev:3001/node_modules/.vite/deps/next-themes.js?v=e7efa72e:23:25)
+    at z (https://c266fd04-4073-4674-8591-4808b07d3da2-00-14rur69l79yil.spock.replit.dev:3001/node_modules/.vite/deps/next-themes.js?v=e7efa72e:21:18)
+    at ThemeProvider (https://c266fd04-4073-4674-8591-4808b07d3da2-00-14rur69l79yil.spock.replit.dev:3001/src/components/ThemeProvider.tsx:23:33)
+    at QueryClientProvider (https://c266fd04-4073-4674-8591-4808b07d3da2-00-14rur69l79yil.spock.replit.dev:3001/node_modules/.vite/deps/@tanstack_react-query.js?v=e7efa72e:3081:3)
+    at App
+    at AppWithLoading (https://c266fd04-4073-4674-8591-4808b07d3da2-00-14rur69l79yil.spock.replit.dev:3001/src/main.tsx?t=1761715337238:31:39)
+
+Consider adding an error boundary to your tree to customize error handling behavior.
+Visit https://reactjs.org/link/error-boundaries to learn more about error boundaries.
+logCapturedError @ chunk-FJ2A54M7.js?v=e7efa72e:14032Understand this error
+chunk-FJ2A54M7.js?v=e7efa72e:9129 Uncaught ReferenceError: Trash2 is not defined
+    at PrincipalDashboard.tsx:1296:148
+    at Array.map (<anonymous>)
+    at PrincipalDashboard (PrincipalDashboard.tsx:1289:30)
+    at renderWithHooks (chunk-FJ2A54M7.js?v=e7efa72e:11548:26)
+    at updateFunctionComponent (chunk-FJ2A54M7.js?v=e7efa72e:14582:28)
+    at beginWork (chunk-FJ2A54M7.js?v=e7efa72e:15924:22)
+    at beginWork$1 (chunk-FJ2A54M7.js?v=e7efa72e:19753:22)
+    at performUnitOfWork (chunk-FJ2A54M7.js?v=e7efa72e:19198:20)
+    at workLoopSync (chunk-FJ2A54M7.js?v=e7efa72e:19137:13)
+    at renderRootSync (chunk-FJ2A54M7.js?v=e7efa72e:19116:15)Understand this error
