@@ -199,62 +199,81 @@ const StudentTrackBus: React.FC = () => {
     if (!mapObj.current) {
       mapObj.current = new g.maps.Map(mapRef.current, {
         center: { lat: busLoc.lat, lng: busLoc.lng },
-        zoom: 15,
+        zoom: 14,
         mapTypeControl: false,
         streetViewControl: false,
         fullscreenControl: true,
         styles: [
           {
             featureType: "poi",
-            stylers: [{ visibility: "off" }]
+            stylers: [{ visibility: "simplified" }]
           }
         ]
       });
     }
+    
+    const busSvgIcon = {
+      path: 'M4 16c0 .88.39 1.67 1 2.22V20c0 .55.45 1 1 1h1c.55 0 1-.45 1-1v-1h8v1c0 .55.45 1 1 1h1c.55 0 1-.45 1-1v-1.78c.61-.55 1-1.34 1-2.22V6c0-3.5-3.58-4-8-4s-8 .5-8 4v10zm3.5 1c-.83 0-1.5-.67-1.5-1.5S6.67 14 7.5 14s1.5.67 1.5 1.5S8.33 17 7.5 17zm9 0c-.83 0-1.5-.67-1.5-1.5s.67-1.5 1.5-1.5 1.5.67 1.5 1.5-.67 1.5-1.5 1.5zm1.5-6H6V6h12v5z',
+      fillColor: '#ef4444',
+      fillOpacity: 1,
+      strokeColor: '#ffffff',
+      strokeWeight: 2,
+      scale: 1.5,
+      anchor: new g.maps.Point(12, 12),
+    };
+
+    const homeSvgIcon = {
+      path: 'M10 20v-6h4v6h5v-8h3L12 3 2 12h3v8z',
+      fillColor: '#22c55e',
+      fillOpacity: 1,
+      strokeColor: '#ffffff',
+      strokeWeight: 2,
+      scale: 1.5,
+      anchor: new g.maps.Point(12, 12),
+    };
+
     if (!busMarkerRef.current) {
       busMarkerRef.current = new g.maps.Marker({
         position: { lat: busLoc.lat, lng: busLoc.lng },
         map: mapObj.current,
-        icon: {
-          path: g.maps.SymbolPath.CIRCLE,
-          scale: 12,
-          fillColor: '#ef4444',
-          fillOpacity: 1,
-          strokeColor: '#ffffff',
-          strokeWeight: 3,
-        },
-        title: 'Bus Location'
+        icon: busSvgIcon,
+        title: 'Bus Location',
+        zIndex: 1000
       });
     } else {
       busMarkerRef.current.setPosition({ lat: busLoc.lat, lng: busLoc.lng });
+      busMarkerRef.current.setIcon(busSvgIcon);
     }
-    mapObj.current.setCenter({ lat: busLoc.lat, lng: busLoc.lng });
 
     if (myLatLng) {
       if (!meMarkerRef.current) {
         meMarkerRef.current = new g.maps.Marker({ 
           position: myLatLng, 
           map: mapObj.current,
-          icon: {
-            path: g.maps.SymbolPath.CIRCLE,
-            scale: 10,
-            fillColor: '#22c55e',
-            fillOpacity: 1,
-            strokeColor: '#ffffff',
-            strokeWeight: 3,
-          },
-          title: 'Your Location'
+          icon: homeSvgIcon,
+          title: 'Your Location',
+          zIndex: 999
         });
       } else {
         meMarkerRef.current.setPosition(myLatLng);
+        meMarkerRef.current.setIcon(homeSvgIcon);
       }
       if (!polylineRef.current) {
         polylineRef.current = new g.maps.Polyline({
           path: [myLatLng, { lat: busLoc.lat, lng: busLoc.lng }],
           geodesic: true,
-          strokeColor: '#3b82f6',
-          strokeOpacity: 0.8,
-          strokeWeight: 4,
+          strokeColor: '#2563eb',
+          strokeOpacity: 1,
+          strokeWeight: 5,
+          icons: [{
+            icon: {
+              path: g.maps.SymbolPath.FORWARD_CLOSED_ARROW,
+              scale: 3,
+              strokeColor: '#2563eb',
+            },
+            offset: '50%',
+            repeat: '100px'
+          }]
         });
         polylineRef.current.setMap(mapObj.current);
       } else {
@@ -265,10 +284,15 @@ const StudentTrackBus: React.FC = () => {
       bounds.extend(myLatLng);
       bounds.extend({ lat: busLoc.lat, lng: busLoc.lng });
       mapObj.current.fitBounds(bounds);
-      const currentZoom = mapObj.current.getZoom();
-      if (currentZoom > 15) {
-        mapObj.current.setZoom(15);
-      }
+      
+      setTimeout(() => {
+        const currentZoom = mapObj.current.getZoom();
+        if (currentZoom > 14) {
+          mapObj.current.setZoom(14);
+        }
+      }, 100);
+    } else {
+      mapObj.current.setCenter({ lat: busLoc.lat, lng: busLoc.lng });
     }
   }, [mapsReady, busLoc, myLatLng, isTrackingActive]);
 
