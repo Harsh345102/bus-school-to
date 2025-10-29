@@ -104,19 +104,17 @@ export const EnhancedBusTracker: React.FC<EnhancedBusTrackerProps> = ({
       }
 
       googleMapsService.getDirections(busLocation, studentLocation).then((route) => {
-        if (route) {
+        if (route && route.path && route.path.length > 0) {
           setDistance(route.distance);
           setDuration(route.duration);
-
-          const decodedPath = googleMapsService.decodePolyline(route.polyline);
-          setRoutePath(decodedPath);
+          setRoutePath(route.path);
 
           if (routePolylineRef.current) {
             routePolylineRef.current.setMap(null);
           }
 
           routePolylineRef.current = new google.maps.Polyline({
-            path: decodedPath,
+            path: route.path,
             geodesic: true,
             strokeColor: '#3B82F6',
             strokeOpacity: 0.8,
@@ -138,7 +136,7 @@ export const EnhancedBusTracker: React.FC<EnhancedBusTrackerProps> = ({
           routePolylineRef.current.setMap(mapInstance.current);
 
           const bounds = new google.maps.LatLngBounds();
-          decodedPath.forEach((point) => bounds.extend(point));
+          route.path.forEach((point) => bounds.extend(point));
           mapInstance.current.fitBounds(bounds);
 
           setTimeout(() => {

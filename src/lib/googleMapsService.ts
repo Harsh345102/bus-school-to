@@ -1,5 +1,3 @@
-import { Loader } from '@googlemaps/js-api-loader';
-
 export interface LatLng {
   lat: number;
   lng: number;
@@ -8,7 +6,7 @@ export interface LatLng {
 export interface RouteInfo {
   distance: string;
   duration: string;
-  polyline: string;
+  path: LatLng[];
 }
 
 export interface DistanceMatrixResult {
@@ -19,36 +17,31 @@ export interface DistanceMatrixResult {
 }
 
 class GoogleMapsService {
-  private loader: Loader | null = null;
   private google: any = null;
-  private apiKey: string = '';
 
   async initialize() {
-    this.apiKey = import.meta.env.VITE_GOOGLE_MAPS_API_KEY || '';
-    
-    if (!this.apiKey) {
-      console.warn('Google Maps API key not found');
-      return false;
-    }
-
     if ((window as any).google?.maps) {
       this.google = (window as any).google;
       return true;
     }
 
-    try {
-      this.loader = new Loader({
-        apiKey: this.apiKey,
-        version: 'weekly',
-        libraries: ['places', 'geometry', 'routes']
-      });
-
-      this.google = await this.loader.load();
-      return true;
-    } catch (error) {
-      console.error('Error loading Google Maps:', error);
-      return false;
-    }
+    return new Promise<boolean>((resolve) => {
+      const checkInterval = setInterval(() => {
+        if ((window as any).google?.maps) {
+          this.google = (window as any).google;
+          clearInterval(checkInterval);
+          resolve(true);
+        }
+      }, 100);
+      
+      setTimeout(() => {
+        clearInterval(checkInterval);
+        if (!this.google) {
+          console.warn('Google Maps failed to load');
+          resolve(false);
+        }
+      }, 10000);
+    });
   }
 
   getGoogle() {
@@ -56,16 +49,16 @@ class GoogleMapsService {
   }
 
   async geocodeAddress(address: string): Promise<LatLng | null> {
-    const apiKey = import.meta.env.VITE_GOOGLE_MAPS_API_KEY || '';
+    const google = this.getGoogle();
+    if (!google?.maps) return null;
+
     try {
-      const response = await fetch(
-        `https://maps.googleapis.com/maps/api/geocode/json?address=${encodeURIComponent(address)}&key=${apiKey}`
-      );
-      const data = await response.json();
+      const geocoder = new google.maps.Geocoder();
+      const result = await geocoder.geocode({ address });
       
-      if (data.status === 'OK' && data.results.length > 0) {
-        const location = data.results[0].geometry.location;
-        return { lat: location.lat, lng: location.lng };
+      if (result.results && result.results.length > 0) {
+        const location = result.results[0].geometry.location;
+        return { lat: location.lat(), lng: location.lng() };
       }
       return null;
     } catch (error) {
@@ -75,15 +68,15 @@ class GoogleMapsService {
   }
 
   async reverseGeocode(lat: number, lng: number): Promise<string | null> {
-    const apiKey = import.meta.env.VITE_GOOGLE_MAPS_API_KEY || '';
+    const google = this.getGoogle();
+    if (!google?.maps) return null;
+
     try {
-      const response = await fetch(
-        `https://maps.googleapis.com/maps/api/geocode/json?latlng=${lat},${lng}&key=${apiKey}`
-      );
-      const data = await response.json();
+      const geocoder = new google.maps.Geocoder();
+      const result = await geocoder.geocode({ location: { lat, lng } });
       
-      if (data.status === 'OK' && data.results.length > 0) {
-        return data.results[0].formatted_address;
+      if (result.results && result.results.length > 0) {
+        return result.results[0].formatted_address;
       }
       return null;
     } catch (error) {
@@ -93,20 +86,29 @@ class GoogleMapsService {
   }
 
   async getDirections(origin: LatLng, destination: LatLng): Promise<RouteInfo | null> {
-    const apiKey = import.meta.env.VITE_GOOGLE_MAPS_API_KEY || '';
+    const google = this.getGoogle();
+    if (!google?.maps) return null;
+
     try {
-      const response = await fetch(
-        `https://maps.googleapis.com/maps/api/directions/json?origin=${origin.lat},${origin.lng}&destination=${destination.lat},${destination.lng}&key=${apiKey}`
-      );
-      const data = await response.json();
+      const directionsService = new google.maps.DirectionsService();
+      const result = await directionsService.route({
+        origin: new google.maps.LatLng(origin.lat, origin.lng),
+        destination: new google.maps.LatLng(destination.lat, destination.lng),
+        travelMode: google.maps.TravelMode.DRIVING
+      });
       
-      if (data.status === 'OK' && data.routes.length > 0) {
-        const route = data.routes[0];
+      if (result.routes && result.routes.length > 0) {
+        const route = result.routes[0];
         const leg = route.legs[0];
+        const path = route.overview_path || [];
+        const decodedPath = path.map((p: any) => ({
+          lat: typeof p.lat === 'function' ? p.lat() : p.lat,
+          lng: typeof p.lng === 'function' ? p.lng() : p.lng
+        }));
         return {
-          distance: leg.distance.text,
-          duration: leg.duration.text,
-          polyline: route.overview_polyline.points
+          distance: leg.distance?.text || '',
+          duration: leg.duration?.text || '',
+          path: decodedPath
         };
       }
       return null;
@@ -117,72 +119,28 @@ class GoogleMapsService {
   }
 
   async getComputedRoutes(origin: LatLng, destination: LatLng): Promise<any> {
-    const apiKey = import.meta.env.VITE_GOOGLE_MAPS_API_KEY || '';
-    try {
-      const response = await fetch(
-        'https://routes.googleapis.com/directions/v2:computeRoutes',
-        {
-          method: 'POST',
-          headers: {
-            'Content-Type': 'application/json',
-            'X-Goog-Api-Key': apiKey,
-            'X-Goog-FieldMask': 'routes.duration,routes.distanceMeters,routes.polyline.encodedPolyline'
-          },
-          body: JSON.stringify({
-            origin: {
-              location: {
-                latLng: {
-                  latitude: origin.lat,
-                  longitude: origin.lng
-                }
-              }
-            },
-            destination: {
-              location: {
-                latLng: {
-                  latitude: destination.lat,
-                  longitude: destination.lng
-                }
-              }
-            },
-            travelMode: 'DRIVE',
-            routingPreference: 'TRAFFIC_AWARE',
-            computeAlternativeRoutes: false,
-            routeModifiers: {
-              avoidTolls: false,
-              avoidHighways: false,
-              avoidFerries: false
-            }
-          })
-        }
-      );
-
-      const data = await response.json();
-      return data;
-    } catch (error) {
-      console.error('Routes API error:', error);
-      return null;
-    }
+    return this.getDirections(origin, destination);
   }
 
   async getDistanceMatrix(origins: LatLng[], destinations: LatLng[]): Promise<DistanceMatrixResult[][]> {
-    const apiKey = import.meta.env.VITE_GOOGLE_MAPS_API_KEY || '';
+    const google = this.getGoogle();
+    if (!google?.maps) return [];
+
     try {
-      const originsStr = origins.map(o => `${o.lat},${o.lng}`).join('|');
-      const destinationsStr = destinations.map(d => `${d.lat},${d.lng}`).join('|');
+      const service = new google.maps.DistanceMatrixService();
+      const result = await service.getDistanceMatrix({
+        origins: origins.map(o => new google.maps.LatLng(o.lat, o.lng)),
+        destinations: destinations.map(d => new google.maps.LatLng(d.lat, d.lng)),
+        travelMode: google.maps.TravelMode.DRIVING
+      });
       
-      const response = await fetch(
-        `https://maps.googleapis.com/maps/api/distancematrix/json?origins=${originsStr}&destinations=${destinationsStr}&key=${apiKey}`
-      );
-      const data = await response.json();
-      
-      if (data.status === 'OK') {
-        return data.rows.map((row: any) => 
+      if (result.rows) {
+        return result.rows.map((row: any) => 
           row.elements.map((element: any) => ({
-            distance: element.distance.text,
-            duration: element.duration.text,
-            distanceValue: element.distance.value,
-            durationValue: element.duration.value
+            distance: element.distance?.text || '',
+            duration: element.duration?.text || '',
+            distanceValue: element.distance?.value || 0,
+            durationValue: element.duration?.value || 0
           }))
         );
       }
