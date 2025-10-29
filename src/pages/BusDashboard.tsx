@@ -4,7 +4,7 @@ import { motion } from 'framer-motion';
 import { Button } from '@/components/ui/button';
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from '@/components/ui/card';
 import { Badge } from '@/components/ui/badge';
-import { Bus } from 'lucide-react';
+import { Bus, Edit, Trash2 } from 'lucide-react';
 import { getSupabaseData, setSupabaseData, subscribeToSupabaseChanges } from '@/lib/supabaseHelpers';
 import { Input } from '@/components/ui/input';
 import { Textarea } from '@/components/ui/textarea';
@@ -107,6 +107,9 @@ const BusDashboard: React.FC = () => {
   const [pMsgType, setPMsgType] = useState<'good'|'bad'>('good');
   const [pMsgText, setPMsgText] = useState('');
   const [pImgs, setPImgs] = useState<(string | null)[]>([null, null, null, null]);
+  const [editingMessageId, setEditingMessageId] = useState<string | null>(null);
+  const [editingPrincipalMessageId, setEditingPrincipalMessageId] = useState<string | null>(null);
+
   const assignmentsKey = useMemo(() => {
     const owner = busUser?.owner?.toLowerCase() || (localStorage.getItem('principalEmail') || 'principal.1025@gmail.com').toLowerCase();
     return `royal-academy-bus-assignments:${owner}`;
@@ -144,6 +147,10 @@ const BusDashboard: React.FC = () => {
       // Load existing messages for this bus
       const allMsgs = await getSupabaseData<BusMsg[]>(BUS_MESSAGES_GLOBAL_KEY, []);
       setMessages((allMsgs || []).filter(m => m.busUserId === me.id).sort((a,b) => new Date(b.createdAt).getTime() - new Date(a.createdAt).getTime()));
+
+      // Load existing principal messages for this bus
+      const allPrincipalMsgs = await getSupabaseData<BusPrincipalMsg[]>(BUS_PRINCIPAL_MSG_KEY, []);
+      setPrincipalMsgs((allPrincipalMsgs || []).filter(m => m.busUserId === me.id).sort((a,b) => new Date(b.createdAt).getTime() - new Date(a.createdAt).getTime()));
     };
 
     init();
@@ -185,6 +192,46 @@ const BusDashboard: React.FC = () => {
       toast.success('Sent to principal');
     } catch (e) {
       toast.error('Failed to send');
+    }
+  };
+
+  // EDIT MESSAGE TO PRINCIPAL
+  const editPrincipalMessage = async () => {
+    if (!busUser || !editingPrincipalMessageId) return;
+    if (!pMsgText.trim()) return;
+    try {
+      const list = await getSupabaseData<BusPrincipalMsg[]>(BUS_PRINCIPAL_MSG_KEY, []);
+      const updated = (list || []).map(m =>
+        m.id === editingPrincipalMessageId ? {
+          ...m,
+          type: pMsgType,
+          text: pMsgText.trim(),
+          images: pImgs.filter(Boolean) as string[],
+        } : m
+      );
+      await setSupabaseData(BUS_PRINCIPAL_MSG_KEY, updated);
+      setPrincipalMsgs(updated.filter(m => m.busUserId === busUser.id).sort((a,b) => new Date(b.createdAt).getTime() - new Date(a.createdAt).getTime()));
+      setPMsgText('');
+      setPImgs([null, null, null, null]);
+      setEditingPrincipalMessageId(null);
+      toast.success('Message updated');
+    } catch (e) {
+      toast.error('Failed to update message');
+    }
+  };
+
+  // DELETE MESSAGE TO PRINCIPAL
+  const deletePrincipalMessage = async (id: string) => {
+    if (!busUser) return;
+    if (!confirm('Are you sure you want to delete this message?')) return;
+    try {
+      const list = await getSupabaseData<BusPrincipalMsg[]>(BUS_PRINCIPAL_MSG_KEY, []);
+      const updated = (list || []).filter(m => m.id !== id);
+      await setSupabaseData(BUS_PRINCIPAL_MSG_KEY, updated);
+      setPrincipalMsgs(updated.filter(m => m.busUserId === busUser.id).sort((a,b) => new Date(b.createdAt).getTime() - new Date(a.createdAt).getTime()));
+      toast.success('Message deleted');
+    } catch (e) {
+      toast.error('Failed to delete message');
     }
   };
 
@@ -374,11 +421,11 @@ const BusDashboard: React.FC = () => {
       const globalList = await getSupabaseData<({ owner: string } & Assignment)[]>(ASSIGNMENTS_GLOBAL_KEY, []);
       const owner = (busUser.owner || '').toLowerCase();
       const filtered = (globalList || []).filter(a => !(a.studentId === student.id && (a as any).owner === owner));
-      const updated = [...filtered, { 
-        owner, 
-        studentId: student.id, 
-        busUserId: busUser.id, 
-        busId: busUser.busId, 
+      const updated = [...filtered, {
+        owner,
+        studentId: student.id,
+        busUserId: busUser.id,
+        busId: busUser.busId,
         assignedAt: new Date().toISOString(),
         studentName: (student as any).name,
         class: (student as any).class,
@@ -514,6 +561,69 @@ const BusDashboard: React.FC = () => {
     }
   };
 
+  // EDIT MESSAGE TO STUDENT
+  const editMessage = async () => {
+    if (!busUser || !editingMessageId) return;
+    if (!msgText.trim()) return;
+    try {
+      const list = await getSupabaseData<BusMsg[]>(BUS_MESSAGES_GLOBAL_KEY, []);
+      const updated = (list || []).map(m =>
+        m.id === editingMessageId ? {
+          ...m,
+          type: msgType,
+          text: msgText.trim(),
+          image1: img1 || undefined,
+          image2: img2 || undefined,
+          to: msgAudience === 'all' ? 'all' : 'student',
+          studentIds: msgAudience === 'individual' ? Array.from(recipientIds) : undefined,
+        } : m
+      );
+      await setSupabaseData(BUS_MESSAGES_GLOBAL_KEY, updated);
+      setMessages(updated.filter(m => m.busUserId === busUser.id).sort((a,b) => new Date(b.createdAt).getTime() - new Date(a.createdAt).getTime()));
+      setMsgText(''); setImg1(null); setImg2(null); setRecipientIds(new Set());
+      setEditingMessageId(null);
+      toast.success('Message updated');
+    } catch (e) {
+      toast.error('Failed to update message');
+    }
+  };
+
+  // DELETE MESSAGE TO STUDENT
+  const deleteMessage = async (id: string) => {
+    if (!busUser) return;
+    if (!confirm('Are you sure you want to delete this message?')) return;
+    try {
+      const list = await getSupabaseData<BusMsg[]>(BUS_MESSAGES_GLOBAL_KEY, []);
+      const updated = (list || []).filter(m => m.id !== id);
+      await setSupabaseData(BUS_MESSAGES_GLOBAL_KEY, updated);
+      setMessages(updated.filter(m => m.busUserId === busUser.id).sort((a,b) => new Date(b.createdAt).getTime() - new Date(a.createdAt).getTime()));
+      toast.success('Message deleted');
+    } catch (e) {
+      toast.error('Failed to delete message');
+    }
+  };
+
+  const handleEditMessage = (msg: BusMsg) => {
+    setEditingMessageId(msg.id);
+    setMsgType(msg.type);
+    setMsgText(msg.text);
+    setImg1(msg.image1 || null);
+    setImg2(msg.image2 || null);
+    setMsgAudience(msg.to === 'all' ? 'all' : 'individual');
+    if (msg.studentIds) {
+      setRecipientIds(new Set(msg.studentIds));
+    } else {
+      setRecipientIds(new Set());
+    }
+  };
+
+  const handleEditPrincipalMessage = (msg: BusPrincipalMsg) => {
+    setEditingPrincipalMessageId(msg.id);
+    setPMsgType(msg.type);
+    setPMsgText(msg.text);
+    setPImgs(msg.images && msg.images.length > 0 ? [...msg.images, null, null, null].slice(0, 4) : [null, null, null, null]);
+  };
+
   return (
     <div className="min-h-screen bg-gradient-to-br from-royal via-royal/90 to-gold/20 p-4">
       <div className="container mx-auto max-w-4xl">
@@ -555,7 +665,7 @@ const BusDashboard: React.FC = () => {
                 ))}
               </div>
               <div className="flex justify-end">
-                <Button onClick={sendPrincipalMessage} disabled={!pMsgText.trim()} size="sm" className="text-xs sm:text-sm w-full sm:w-auto">Send to Principal</Button>
+                <Button onClick={editingPrincipalMessageId ? editPrincipalMessage : sendPrincipalMessage} disabled={!pMsgText.trim()} size="sm" className="text-xs sm:text-sm w-full sm:w-auto">{editingPrincipalMessageId ? 'Update' : 'Send'} to Principal</Button>
               </div>
 
               {principalMsgs.filter(m => m.from === 'principal').length > 0 && (
@@ -564,8 +674,14 @@ const BusDashboard: React.FC = () => {
                   <div className="space-y-2 max-h-64 overflow-auto pr-1">
                     {principalMsgs.filter(m => m.from === 'principal').slice(0, 10).map(m => (
                       <div key={m.id} className="border rounded p-2">
-                        <div className="text-[10px] sm:text-xs text-muted-foreground mb-1">{new Date(m.createdAt).toLocaleString()}</div>
-                        <div className="text-xs sm:text-sm">{m.text}</div>
+                        <div className="text-xs sm:text-sm flex items-center justify-between">
+                          <div className="text-muted-foreground">{new Date(m.createdAt).toLocaleString()}</div>
+                          <div>
+                            <Button size="xs" variant="outline" className="mr-1" onClick={() => handleEditPrincipalMessage(m)}><Edit className="h-3 w-3"/></Button>
+                            <Button size="xs" variant="destructive" onClick={() => deletePrincipalMessage(m.id)}><Trash2 className="h-3 w-3"/></Button>
+                          </div>
+                        </div>
+                        <div className="text-xs sm:text-sm mt-1">{m.text}</div>
                         <div className="flex gap-1 sm:gap-2 mt-1">
                           {(m.images || []).map((src, idx) => (
                             <img key={idx} src={src} className="h-12 w-12 sm:h-14 sm:w-14 object-cover rounded border" />
@@ -651,8 +767,8 @@ const BusDashboard: React.FC = () => {
                       <label key={s.id} className="flex items-center gap-2 border rounded p-2">
                         <Checkbox checked={checked} onCheckedChange={(v: any) => toggleRecipient(s.id, Boolean(v))} />
                         <div>
-                          <div className="text-sm font-medium">{(s as any).name}</div>
-                          <div className="text-xs text-muted-foreground">Class {(s as any).class} • Section {(s as any).section} • Roll {(s as any).rollNumber}</div>
+                          <div className="text-sm font-medium">{s.name}</div>
+                          <div className="text-xs text-muted-foreground">Class {s.class} • Section {s.section} • Roll {s.rollNumber}</div>
                         </div>
                       </label>
                     );
@@ -673,7 +789,7 @@ const BusDashboard: React.FC = () => {
                 </div>
               </div>
               <div className="flex justify-end">
-                <Button onClick={sendMessage} size="sm" className="text-xs sm:text-sm w-full sm:w-auto">Send</Button>
+                <Button onClick={editingMessageId ? editMessage : sendMessage} size="sm" className="text-xs sm:text-sm w-full sm:w-auto">{editingMessageId ? 'Update' : 'Send'}</Button>
               </div>
 
               {messages.length > 0 && (
@@ -684,7 +800,13 @@ const BusDashboard: React.FC = () => {
                       <div key={m.id} className="border rounded p-2 flex items-start gap-2">
                         <div className={m.type === 'good' ? 'text-green-500' : 'text-red-500'}>{m.type === 'good' ? '★' : '⭕'}</div>
                         <div className="flex-1 min-w-0">
-                          <div className="text-xs sm:text-sm">{m.text}</div>
+                          <div className="text-xs sm:text-sm flex items-center justify-between">
+                            <div>{m.text}</div>
+                            <div>
+                              <Button size="xs" variant="outline" className="mr-1" onClick={() => handleEditMessage(m)}><Edit className="h-3 w-3"/></Button>
+                              <Button size="xs" variant="destructive" onClick={() => deleteMessage(m.id)}><Trash2 className="h-3 w-3"/></Button>
+                            </div>
+                          </div>
                           <div className="text-[10px] sm:text-xs text-muted-foreground">{new Date(m.createdAt).toLocaleString()}</div>
                           <div className="flex gap-1 sm:gap-2 mt-1">
                             {m.image1 && <img src={m.image1} className="h-12 w-12 sm:h-14 sm:w-14 object-cover rounded border" />}
