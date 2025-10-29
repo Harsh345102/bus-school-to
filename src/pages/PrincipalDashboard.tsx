@@ -37,6 +37,7 @@ import { Textarea } from "@/components/ui/textarea";
 import { getSupabaseData, setSupabaseData, subscribeToSupabaseChanges } from "@/lib/supabaseHelpers";
 import { supabase } from "@/lib/supabaseClient";
 import RouteLoader from "@/components/RouteLoader";
+import { toast } from "sonner";
 
 const TeacherManager = lazy(() => import("@/components/TeacherManager"));
 const HomepageEditor = lazy(() => import("@/components/HomepageEditor"));
